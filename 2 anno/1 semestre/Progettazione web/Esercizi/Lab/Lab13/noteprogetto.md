@@ -1,0 +1,7 @@
+- fare attenzione ai path (relativi non sono per forza locati nella root del server apache di test)
+- nome database per senza conflitti SOARE_numeromatricola
+- attenzione alla dimensione (solamente esempi significativi e poche immagini)
+- SEMPRE registrazione account utente (hashed passwords)
+- parte PHP/JAVASCRIPT SBILANCIATE
+- ad esempio utenti di tipo diverso (admin)
+- reccomandation systems
