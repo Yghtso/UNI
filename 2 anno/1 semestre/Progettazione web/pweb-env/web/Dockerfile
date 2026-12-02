@@ -40,6 +40,21 @@ RUN set -eux; \
     cd /; rm -rf /usr/src/php*; \
     mkdir -p /usr/local/etc/php/conf.d
 
+# Xdebug, for step debugging from VS Code. Not part of XAMPP: settings in xdebug.ini.
+ARG XDEBUG_VERSION=3.5.3
+ARG XDEBUG_SHA256=f073de91bea046106abf4d6071c963ea71e58571df6ce58948ceca89d121cb2d
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends autoconf; \
+    rm -rf /var/lib/apt/lists/*; \
+    cd /usr/src; \
+    curl -fsSL "https://xdebug.org/files/xdebug-${XDEBUG_VERSION}.tgz" -o xdebug.tgz; \
+    echo "${XDEBUG_SHA256}  xdebug.tgz" | sha256sum -c -; \
+    tar -xf xdebug.tgz; \
+    cd "xdebug-${XDEBUG_VERSION}"; \
+    phpize; ./configure --enable-xdebug; make -j"$(nproc)"; make install; \
+    cd /; rm -rf /usr/src/xdebug*
+
 RUN set -eux; \
     groupadd -g "${GID}" pweb; \
     useradd -u "${UID}" -g "${GID}" -M -s /usr/sbin/nologin pweb; \
@@ -52,4 +67,5 @@ RUN set -eux; \
     grep -q '^LoadModule php_module' "$conf"
 
 COPY php.ini /usr/local/etc/php/php.ini
+COPY xdebug.ini /usr/local/etc/php/conf.d/xdebug.ini
 COPY pweb.conf /usr/local/apache2/conf/extra/pweb.conf

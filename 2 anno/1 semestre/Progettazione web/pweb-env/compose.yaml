@@ -15,6 +15,9 @@ services:
       - mysqld-sock:/run/mysqld
       - ./db/course.cnf:/etc/mysql/conf.d/course.cnf:ro
       - ./db-init:/docker-entrypoint-initdb.d:ro
+    # Lets Xdebug (in web, which shares this network) reach VS Code on the PC.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:80:80"       # Apache (web)
       - "127.0.0.1:3306:3306"   # MariaDB (DBeaver)
@@ -30,6 +33,8 @@ services:
       - ./htdocs:/usr/local/apache2/htdocs
       # Lab exercises inside htdocs, read-write: edit them on the PC, see them at http://localhost/Lab/
       - ../Esercizi/Lab:/usr/local/apache2/htdocs/Lab
+      # Final project, in a subfolder like at the exam: http://localhost/soare_712297/
+      - /home/yghtso/Projects/Doom-1993:/usr/local/apache2/htdocs/soare_712297
       - ../Esercizi:/esercizi:ro
       - mysqld-sock:/run/mysqld
 
