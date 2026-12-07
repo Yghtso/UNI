@@ -47,6 +47,7 @@ if ~isempty(x)
     dato_ok = controlla(archi, u, s, t, x, xts, n);
     if ~dato_ok
         ro_stile('risultato', '>>> Il flusso dato NON e'' ammissibile: il passo del simplesso NON si puo'' fare.\n');
+        ro_risultati('riga', 'Flusso dato NON ammissibile: niente passo del simplesso.');
     end
 end
 if ~isfield(opz, 'ffek')
@@ -58,16 +59,16 @@ if dato_ok && opz.npassi > 0
     v = sum(x(archi(:, 1) == s)) - sum(x(archi(:, 2) == s));
     % rete aumentata con l'arco (t,s)
     A2 = [archi; t s]; c2 = [zeros(m, 1); -1]; u2 = [u; bigM]; x2 = [x; v];
-    fprintf('\nModello: si aggiunge l''arco (%d,%d) con costo -1 e capacita'' M; gli altri archi hanno costo 0\n', t, s);
-    fprintf('e tutti i bilanci sono 0. min -x_%d%d  <=>  max v = x_%d%d.\n', t, s, t, s);
+    fprintf('\nArco (%d,%d) con costo -1 e capacita'' M; altri costi 0, bilanci 0.\n', t, s);
     [T, U, ok] = base_da_flusso(A2, u2, x2, n, opz);
     if ok
         o2 = struct('maxflow', true, 'bigM', bigM, 'unicita', false, 'correggi', false);
         Rs = reti_simplesso(A2, c2, u2, zeros(n, 1), T, U, opz.npassi, o2);
         vfin = Rs.x(end);
-        ro_stile('risultato', '\nValore del flusso dopo il/i passo/i: v = %s\n', ro_num(vfin));
+        ro_stile('risultato', '\nv dopo il/i passo/i = %s\n', ro_num(vfin));
+        ro_risultati('riga', 'v dopo il passo del simplesso = %s', ro_num(vfin));
         Ns = find(Rs.pi == Rs.pi(s))';
-        ro_stile('risultato', 'Taglio "proposto" dal potenziale finale (nodi con pi = pi_%d): Ns = {%s}, capacita'' %s\n', ...
+        ro_stile('risultato', 'Taglio dal potenziale (pi = pi_%d): Ns = {%s}, capacita'' %s\n', ...
             s, strjoin(arrayfun(@(q) sprintf('%d', q), Ns, 'UniformOutput', false), ', '), ro_num(cap_taglio(archi, u, Ns)));
         R.simplesso = Rs;
     end
@@ -87,7 +88,7 @@ end
 % =====================================================================
 function ok = controlla(archi, u, s, t, x, xts, n)
 ok = true;
-fprintf('Controllo bilanci (entrante - uscente = 0 nei nodi diversi da %d e %d):\n', s, t);
+fprintf('Bilanci (entrante - uscente = 0, nodi diversi da %d e %d):\n', s, t);
 for v = 1:n
     if v == s || v == t, continue; end
     ent = sum(x(archi(:, 2) == v)); usc = sum(x(archi(:, 1) == v));
@@ -125,19 +126,18 @@ ro_tab({'', 'archi'}, {'0 < x < u (devono stare in T)', f(interni); 'x = u (in U
 ok = true;
 T = []; U = [];
 if ~foresta(A2(interni, :), n)
-    ro_stile('risultato', 'Gli archi con 0 < x < u contengono un CICLO: il flusso NON e'' di base, il passo del simplesso\n');
-    ro_stile('risultato', 'su reti non si puo'' fare (si puo'' comunque usare FFEK).\n');
+    ro_stile('risultato', 'Archi con 0 < x < u: c''e'' un CICLO -> flusso NON di base, niente passo del simplesso (FFEK resta possibile).\n');
+    ro_risultati('riga', 'Flusso dato NON di base (ciclo tra gli archi con 0 < x < u): niente passo del simplesso.');
     ok = false;
     return
 end
 if numel(interni) == n - 1
-    ro_stile('risultato', 'Gli archi interni sono esattamente n - 1 = %d e formano un albero: flusso di base NON degenere,\n', n - 1);
-    ro_stile('risultato', 'base unica. Il passo si puo'' fare.\n');
+    ro_stile('risultato', 'Archi con 0 < x < u: n - 1 = %d, albero -> base NON degenere (unica).\n', n - 1);
     T = A2(interni, :); U = A2(saturi, :);
+    ro_risultati('riga', 'Flusso dato di base, NON degenere: T = %s   U = %s', f(interni), f(saturi));
     return
 end
-fprintf('Gli archi interni sono %d < n - 1 = %d e non hanno cicli: flusso di base DEGENERE,\n', numel(interni), n - 1);
-fprintf('si completa T con archi a flusso 0 o saturi. Basi possibili:\n');
+fprintf('Archi con 0 < x < u: %d < n - 1 = %d, senza cicli -> DEGENERE. Basi possibili:\n', numel(interni), n - 1);
 altri = sort([saturi, nulli]);
 combo = nchoosek(altri, n - 1 - numel(interni));
 basi = {};
@@ -153,10 +153,12 @@ end
 if isfield(opz, 'base')
     T = opz.base.T; U = opz.base.U;
     fprintf('Uso la base scelta in opz.base.\n');
+    ro_risultati('riga', 'Flusso dato DEGENERE (%d basi possibili): uso la base scelta in opz.base.', numel(basi));
 else
     Tk = basi{1};
     T = A2(Tk, :); U = A2(setdiff(saturi, Tk), :);
     fprintf('Uso la prima (T1). Per sceglierne un''altra: opz.base = struct(''T'', [...], ''U'', [...]).\n');
+    ro_risultati('riga', 'Flusso dato DEGENERE (%d basi possibili): uso T1 = %s', numel(basi), f(Tk));
 end
 end
 
@@ -186,8 +188,7 @@ end
 function R = ffek(archi, u, s, t, x, n)
 m = size(archi, 1);
 v = sum(x(archi(:, 1) == s)) - sum(x(archi(:, 2) == s));
-fprintf('Grafo residuo: r_ij = u_ij - x_ij sugli archi (i,j), r_ji = x_ij sugli archi inversi.\n');
-fprintf('Visita in ampiezza da %d (coda FIFO, vicini in ordine crescente).\n', s);
+fprintf('Residuo: r_ij = u_ij - x_ij, r_ji = x_ij. Visita in ampiezza da %d (FIFO, vicini crescenti).\n', s);
 righe = {};
 ric = 0;
 while true
@@ -230,7 +231,7 @@ while true
     fprintf('Ricerca %d: %s\n', ric, strjoin(det, '; '));
     if ~vis(t)
         Ns = find(vis);
-        ro_stile('risultato', '   %d non raggiungibile: STOP, non ci sono cammini aumentanti.\n', t);
+        ro_stile('risultato', '   %d non raggiungibile: STOP.\n', t);
         break
     end
     cam = t; w = t; ds = [];
@@ -252,13 +253,14 @@ while true
     nome = strjoin(arrayfun(@(q) sprintf('%d', q), cam, 'UniformOutput', false), '-');
     fprintf('   cammino %s, delta = min{%s} = %s', nome, strjoin(arrayfun(@(q) ro_num(q), fliplr(ds), 'UniformOutput', false), ', '), ro_num(delta));
     if ~isempty(indietro)
-        fprintf('  (archi percorsi all''indietro: %s, il loro flusso cala)', strjoin(fliplr(indietro), ' '));
+        fprintf('  (all''indietro: %s)', strjoin(fliplr(indietro), ' '));
     end
     fprintf('\n');
     righe(end+1, :) = {nome, ro_num(delta), ['(', strjoin(arrayfun(@(q) ro_num(q), x', 'UniformOutput', false), ', '), ')'], ro_num(v)}; %#ok<AGROW>
 end
 if ~isempty(righe)
     ro_tab({'cammino aumentante', 'delta', 'x', 'v'}, righe);
+    ro_risultati('riga', 'FFEK:'); ro_risultati('tab', {'cammino aumentante', 'delta', 'x', 'v'}, righe);
 else
     fprintf('Nessun cammino aumentante: il flusso di partenza e'' gia'' massimo.\n');
 end
@@ -266,19 +268,26 @@ Nt = setdiff(1:n, Ns);
 ro_stile('risultato', 'Flusso massimo: v = %s, x = (%s)\n', ro_num(v), strjoin(arrayfun(@(q) ro_num(q), x', 'UniformOutput', false), ', '));
 ka = find(ismember(archi(:, 1), Ns) & ismember(archi(:, 2), Nt))';
 cp = sum(u(ka));
-ro_stile('risultato', 'Taglio di capacita'' minima: Ns = {%s}, Nt = {%s}\n', strjoin(arrayfun(@(q) sprintf('%d', q), Ns, 'UniformOutput', false), ', '), ...
+ro_stile('risultato', 'Taglio minimo: Ns = {%s}, Nt = {%s}\n', strjoin(arrayfun(@(q) sprintf('%d', q), Ns, 'UniformOutput', false), ', '), ...
     strjoin(arrayfun(@(q) sprintf('%d', q), Nt, 'UniformOutput', false), ', '));
 fprintf('u(Ns,Nt) = %s = %s', strjoin(arrayfun(@(k) sprintf('u%d%d', archi(k, 1), archi(k, 2)), ka, 'UniformOutput', false), ' + '), ...
     strjoin(arrayfun(@(k) ro_num(u(k)), ka, 'UniformOutput', false), ' + '));
 fprintf(' = %s', ro_num(cp));
 if cp == v
-    fprintf(' = v: flusso massimo e taglio minimo (dualita'').\n');
+    fprintf(' = v\n');
 else
     fprintf(' ~= v ??? (controllare)\n');
 end
 ki = find(ismember(archi(:, 1), Nt) & ismember(archi(:, 2), Ns))';
 if ~isempty(ki)
-    fprintf('Archi da Nt a Ns (devono avere flusso 0): %s\n', strjoin(arrayfun(@(k) sprintf('x%d%d = %s', archi(k, 1), archi(k, 2), ro_num(x(k))), ki, 'UniformOutput', false), ', '));
+    fprintf('Archi da Nt a Ns (flusso 0): %s\n', strjoin(arrayfun(@(k) sprintf('x%d%d = %s', archi(k, 1), archi(k, 2), ro_num(x(k))), ki, 'UniformOutput', false), ', '));
 end
+stt = repmat({'0<x<u'}, 1, m); stt(abs(x - u) < 1e-9) = {'saturo'}; stt(abs(x) < 1e-9) = {'vuoto'};
+ksat = find(abs(x - u) < 1e-9)';
+ro_flusso('SOLUZIONE: flusso massimo (FFEK)', archi, x, u, stt, ...
+    {sprintf('valore del flusso v = %s', ro_num(v)), ...
+     sprintf('taglio minimo: Ns = {%s}, Nt = {%s}, capacita'' %s', strjoin(arrayfun(@(q) sprintf('%d', q), Ns, 'UniformOutput', false), ', '), ...
+             strjoin(arrayfun(@(q) sprintf('%d', q), Nt, 'UniformOutput', false), ', '), ro_num(cp)), ...
+     sprintf('archi saturi (x = u): %s', strjoin(arrayfun(@(k) sprintf('(%d,%d)', archi(k, 1), archi(k, 2)), ksat, 'UniformOutput', false), ' '))});
 R = struct('x', x, 'v', v, 'Ns', Ns, 'Nt', Nt, 'capacita', cp);
 end

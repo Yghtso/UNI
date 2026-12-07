@@ -34,11 +34,9 @@ ro_stile('titolo', '\n================ GRADIENTE PROIETTATO (%s) ===============
 fprintf('f(x) = %s, grad f = %s\n', ro_sym2str(f), ro_sym2str(gf.'));
 stampa_vincoli(A, b);
 if mx
-    fprintf('Problema di MASSIMO: d = H grad f, lambda = -(MM'')^-1 M grad f, stop se lambda <= 0,\n');
-    fprintf('si toglie la riga con lambda > 0 piu'' grande; t massimizza phi(t).\n');
+    fprintf('MAX: d = H grad f; stop se lambda <= 0, altrimenti tolgo la riga con lambda > 0 piu'' grande.\n');
 else
-    fprintf('Problema di MINIMO: d = -H grad f, lambda = -(MM'')^-1 M grad f, stop se lambda >= 0,\n');
-    fprintf('si toglie la riga con lambda < 0 piu'' negativo; t minimizza phi(t).\n');
+    fprintf('MIN: d = -H grad f; stop se lambda >= 0, altrimenti tolgo la riga con lambda < 0 piu'' negativo.\n');
 end
 
 righe = {};
@@ -60,7 +58,7 @@ for it = 1:npassi
     end
     % righe indipendenti
     if ~isempty(I) && rank(double(A(I, :))) < numel(I)
-        fprintf('Righe attive dipendenti: tengo solo righe linearmente indipendenti.\n');
+        fprintf('Righe attive dipendenti: tengo solo quelle indipendenti.\n');
         J = [];
         for i = I
             if rank(double(A([J, i], :))) == numel(J) + 1, J = [J, i]; end %#ok<AGROW>
@@ -91,7 +89,7 @@ for it = 1:npassi
             break
         end
         if isempty(I)
-            ro_stile('risultato', 'd = 0 con M vuota: grad f(x) = 0, x e'' un punto stazionario. STOP.\n');
+            ro_stile('risultato', 'd = 0, M vuota: grad f(x) = 0 (stazionario). STOP.\n');
             righe(end+1, :) = {ro_sym2str(x.'), Mstr, Hstr, '(0, 0)', '-', '-', 'STOP'}; %#ok<AGROW>
             R = struct('x', x, 'stop', true);
             stampa_tab(righe);
@@ -101,7 +99,7 @@ for it = 1:npassi
         fprintf('d = 0: lambda = -(MM'')^-1 M grad f = %s (vincoli %s)\n', ro_sym2str(lam.'), strjoin(arrayfun(@(i) sprintf('%d', i), I, 'UniformOutput', false), ', '));
         ld = double(lam);
         if (~mx && all(ld >= -1e-12)) || (mx && all(ld <= 1e-12))
-            fprintf('lambda %s 0: x soddisfa le condizioni LKKT. L''algoritmo si FERMA.\n', ternario(mx, '<=', '>='));
+            fprintf('lambda %s 0: x e'' LKKT. STOP.\n', ternario(mx, '<=', '>='));
             righe(end+1, :) = {ro_sym2str(x.'), Mstr, Hstr, '(0, 0)', '-', '-', 'STOP (LKKT)'}; %#ok<AGROW>
             R = struct('x', x, 'stop', true, 'lambda', lam);
             stampa_tab(righe);
@@ -112,7 +110,7 @@ for it = 1:npassi
         else
             [~, kk] = min(ld);
         end
-        fprintf('lambda di segno sbagliato: tolgo da M la riga del vincolo %d (lambda = %s).\n', I(kk), ro_sym2str(lam(kk)));
+        fprintf('Tolgo da M il vincolo %d (lambda = %s).\n', I(kk), ro_sym2str(lam(kk)));
         righe(end+1, :) = {ro_sym2str(x.'), Mstr, Hstr, '(0, 0)', '-', '-', sprintf('tolgo vincolo %d', I(kk))}; %#ok<AGROW>
         I(kk) = [];
     end
@@ -131,7 +129,7 @@ for it = 1:npassi
     if isempty(rapp)
         fprintf('Nessun A_i d > 0: t^ = +Inf\n');
     else
-        fprintf('t^ = min{(b_i - A_i x)/(A_i d) : A_i d > 0}: %s -> t^ = %s\n', strjoin(rapp, '; '), ro_sym2str(that));
+        fprintf('t^ = min{(b_i - A_i x)/(A_i d) : A_i d > 0}\n   %s -> t^ = %s\n', strjoin(rapp, '; '), ro_sym2str(that));
     end
     phi = subs(f, vars, (x + t * d).');
     [ts, testo] = ro_passo(phi, t, that, opz.obiettivo);
@@ -153,6 +151,7 @@ end
 function stampa_tab(righe)
 ro_stile('titolo', '\n=== Tabella (come nel compito) ===\n');
 ro_tab({'Punto', 'Matrice M', 'Matrice H', 'Direzione', 'Max spostamento', 'Passo', 'Nuovo punto'}, righe);
+ro_risultati('tab', {'Punto', 'Matrice M', 'Matrice H', 'Direzione', 'Max spostamento', 'Passo', 'Nuovo punto'}, righe);
 end
 
 function stampa_vincoli(A, b)

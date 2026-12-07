@@ -38,7 +38,7 @@ for it = 1:npassi
     g = simplify(subs(gf, vars, x.'));
     ro_stile('passo', '\n--- Passo %d: x = %s, f(x) = %s, grad f(x) = %s ---\n', it, ro_sym2str(x.'), ro_sym2str(fx), ro_sym2str(g.'));
     lin = simplify(sum(g .* vars.'));
-    fprintf('Problema linearizzato: %s %s su P (si valuta nei vertici)\n', ternario(mx, 'max', 'min'), ro_sym2str(lin));
+    fprintf('Linearizzato: %s %s su P (vertici)\n', ternario(mx, 'max', 'min'), ro_sym2str(lin));
     if ~isempty(illim)
         gd = double(g).' * illim;
         if (mx && gd > 1e-12) || (~mx && gd < -1e-12)
@@ -55,16 +55,16 @@ for it = 1:npassi
     kk = find(abs(vd - best) < 1e-9);
     y = V(kk(1), :).';
     if numel(kk) > 1
-        fprintf('PARITA'' tra i vertici %s: tutto il lato/faccia e'' ottimo per il linearizzato. Prendo %s.\n', ...
+        fprintf('PARITA'' tra i vertici %s (lato ottimo per il linearizzato). Prendo %s.\n', ...
             strjoin(arrayfun(@(k) ro_sym2str(V(k, :)), kk', 'UniformOutput', false), ', '), ro_sym2str(y.'));
     else
-        fprintf('Soluzione del linearizzato: y = %s\n', ro_sym2str(y.'));
+        fprintf('y = %s\n', ro_sym2str(y.'));
     end
     d = simplify(y - x);
     gd = simplify(sum(g .* d));
     fprintf('d = y - x = %s, grad f(x) . d = %s\n', ro_sym2str(d.'), ro_sym2str(gd));
     if (~mx && double(gd) >= -1e-12) || (mx && double(gd) <= 1e-12)
-        ro_stile('risultato', 'grad f(x) . d %s 0: x e'' ottimo per il linearizzato, quindi soddisfa le condizioni LKKT. STOP.\n', ternario(mx, '<=', '>='));
+        ro_stile('risultato', 'grad f(x) . d %s 0: x ottimo per il linearizzato, quindi LKKT. STOP.\n', ternario(mx, '<=', '>='));
         righe(end+1, :) = {ro_sym2str(x.'), ro_sym2str(lin), ro_sym2str(y.'), ro_sym2str(d.'), '-', 'STOP'}; %#ok<AGROW>
         break
     end
@@ -79,6 +79,7 @@ for it = 1:npassi
 end
 ro_stile('titolo', '\n=== Tabella (come nel compito) ===\n');
 ro_tab({'Punto', 'F.o. problema linearizzato', 'Sol. ottima linearizzato', 'Direzione', 'Passo', 'Nuovo punto'}, righe);
+ro_risultati('tab', {'Punto', 'F.o. problema linearizzato', 'Sol. ottima linearizzato', 'Direzione', 'Passo', 'Nuovo punto'}, righe);
 R = struct('x', x);
 end
 

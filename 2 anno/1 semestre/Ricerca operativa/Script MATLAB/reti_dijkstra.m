@@ -79,7 +79,7 @@ while ~isempty(Q)
     col{end+1} = colonna; %#ok<AGROW>
 end
 
-fprintf('Inizio: pi%d = 0, p%d = 0; per gli altri nodi pi = +Inf, p = -1; Q = {%d}\n', radice, radice, radice);
+fprintf('Inizio: pi%d = 0, p%d = 0; altri pi = +Inf, p = -1; Q = {%d}\n', radice, radice, radice);
 for t = 1:numel(log)
     fprintf('iter %d (estraggo %s):\n', t, col{t}{1});
     for r = 1:numel(log{t})
@@ -110,6 +110,7 @@ righe = righe(1:nr + 1, :);
 intest = [{''}, arrayfun(@(t) sprintf('iter %d', t), 1:numel(col), 'UniformOutput', false)];
 ro_stile('titolo', '\nTabella:\n');
 ro_tab(intest, righe);
+ro_risultati('riga', 'Tabella di Dijkstra:'); ro_risultati('tab', intest, righe);
 
 % albero e flusso
 raggiunti = find(~isinf(pi_))';
@@ -148,14 +149,13 @@ for v = raggiunti
     end
 end
 nr_ = numel(raggiunti) - 1;
-fprintf('\nSoluzione in termini di flusso: min c''x, Ex = b, x >= 0 con b%d = -%d e b_i = 1 per gli altri nodi raggiunti.\n', radice, nr_);
-fprintf('x_ij = numero di nodi nel sottoalbero appeso a j (visita posticipata per foglie):\n');
+fprintf('\nFlusso (b%d = -%d, b_i = 1): x_ij = nodi del sottoalbero di j\n', radice, nr_);
 fprintf('x = (%s)\n', strjoin(arrayfun(@(t) ro_num(t), x', 'UniformOutput', false), ', '));
 fprintf('ordine archi: %s\n', strjoin(arrayfun(@(k) sprintf('(%d,%d)', archi(k, 1), archi(k, 2)), 1:m, 'UniformOutput', false), ' '));
-fprintf('Costo c''x = %s = somma dei pi dei nodi raggiunti = %s\n', ro_num(c' * x), ro_num(sum(pi_(raggiunti))));
+fprintf('c''x = %s = somma dei pi = %s\n', ro_num(c' * x), ro_num(sum(pi_(raggiunti))));
 
 % Bellman e unicita'
-ro_stile('passo', '\nControllo (Bellman sugli archi fuori dall''albero, c^pi = c_ij + pi_i - pi_j >= 0):\n');
+ro_stile('passo', '\nControllo Bellman fuori dall''albero (c^pi >= 0):\n');
 righe = {};
 zeri = [];
 for k = 1:m
@@ -173,20 +173,34 @@ for k = 1:m
     righe(end+1, :) = {sprintf('(%d,%d)', i, j), sprintf('%s + %s - %s = %s', ro_num(c(k)), ro_num(pi_(i)), ro_num(pi_(j)), ro_num(cp)), nota}; %#ok<AGROW>
 end
 if ~isempty(righe)
-    ro_tab({'Arco', 'c^pi', ''}, righe);
+    ro_tab({'Arco', 'c^pi', 'nota'}, righe);
 end
 if isempty(zeri)
-    ro_stile('risultato', 'Tutti i costi ridotti fuori dall''albero sono > 0: l''albero dei cammini minimi e'' UNICO.\n');
+    ro_stile('risultato', 'Tutti c^pi > 0: albero UNICO.\n');
 else
-    ro_stile('risultato', 'L''albero dei cammini minimi NON e'' unico:\n');
+    ro_stile('risultato', 'Albero NON unico:\n');
     for k = zeri
         i = archi(k, 1); j = archi(k, 2);
         k_old = find(archi(:, 1) == p(j) & archi(:, 2) == j);
         T2 = sort([Tk(Tk ~= k_old), k]);
-        fprintf('   sostituendo (%d,%d) con (%d,%d) (anche il cammino via %d costa %s): T'' = %s\n', ...
+        fprintf('   (%d,%d) -> (%d,%d) (via %d costa ancora %s): T'' = %s\n', ...
             p(j), j, i, j, i, ro_num(pi_(j)), strjoin(arrayfun(@(t) sprintf('(%d,%d)', archi(t, 1), archi(t, 2)), T2, 'UniformOutput', false), ' '));
+        ro_risultati('riga', 'Albero alternativo: T'' = %s', strjoin(arrayfun(@(t) sprintf('(%d,%d)', archi(t, 1), archi(t, 2)), T2, 'UniformOutput', false), ' '));
     end
-    fprintf('(Dijkstra aggiorna solo con < stretto, quindi tiene il primo predecessore trovato.)\n');
 end
+st = repmat({'-'}, 1, m); st(Tk) = {'T'};
+pd = {sprintf('T = %s   (%s)', strjoin(arrayfun(@(k) sprintf('(%d,%d)', archi(k, 1), archi(k, 2)), Tk, 'UniformOutput', false), ' '), ternario(isempty(zeri), 'albero UNICO', 'albero NON unico')), ...
+      sprintf('costo c''x = %s', ro_num(c' * x))};
+ro_flusso('SOLUZIONE: albero dei cammini minimi e flusso', archi, x, [], st, pd);
+nod = {'nodo'; 'pi'; 'p'};
+for v = 1:n
+    nod(:, end+1) = {sprintf('%d', v); ro_num(pi_(v)); sprintf('%d', p(v))}; %#ok<AGROW>
+end
+ro_tab(nod(1, :), nod(2:end, :), 'risultato');
+ro_risultati('tab', nod(1, :), nod(2:end, :));
 R = struct('pi', pi_, 'p', p, 'T', archi(Tk, :), 'x', x, 'costo', c' * x, 'unico', isempty(zeri));
+end
+
+function s = ternario(c, a, b)
+if c, s = a; else, s = b; end
 end

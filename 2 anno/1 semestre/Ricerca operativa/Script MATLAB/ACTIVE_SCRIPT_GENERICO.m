@@ -13,12 +13,12 @@ syms x1 x2 real                % variabili dei problemi PNL (es. 3 e 4)
 
 %% ===================== 0. COSA ESEGUIRE E COME STAMPARE =====================
 ESEGUI.es1_simplesso_reti       = true;
-ESEGUI.es2a_dijkstra            = true;
-ESEGUI.es2b_flusso_massimo      = true;
-ESEGUI.es3_lkkt                 = true;
-ESEGUI.es4_gradiente_proiettato = true;
-ESEGUI.es4_frank_wolfe          = true;
-ESEGUI.es4_punto_ottimo         = true;   % "il punto ... e' la soluzione ottima?"
+ESEGUI.es2a_dijkstra            = false;
+ESEGUI.es2b_flusso_massimo      = false;
+ESEGUI.es3_lkkt                 = false;
+ESEGUI.es4_gradiente_proiettato = false;
+ESEGUI.es4_frank_wolfe          = false;
+ESEGUI.es4_punto_ottimo         = false;   % "il punto ... e' la soluzione ottima?"
 STAMPA.colori = true;                     % false = testo semplice (meglio se salvi l'output con diary)
 
 

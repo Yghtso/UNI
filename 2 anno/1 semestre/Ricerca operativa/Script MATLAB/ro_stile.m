@@ -12,11 +12,18 @@ function ro_stile(tipo, fmt, varargin)
 %   (fprintf su stderr); nel terminale (Octave o matlab -nodesktop) i colori
 %   ANSI. Con i colori spenti si stampa testo semplice (utile con diary).
 
-persistent acceso
+persistent acceso cattura
 if isempty(acceso), acceso = true; end
+if isempty(cattura), cattura = false; end
 if strcmp(tipo, 'colori'), acceso = logical(fmt); return; end
+% ro_stile('cattura', true/false): l'output viene catturato con evalc e
+% ristampato da ro_compito; in MATLAB il rosso (stderr) viene allora marcato
+% con ro_stile('marca') e ristampato su stderr da ro_stile('ristampa', testo)
+if strcmp(tipo, 'cattura'), cattura = logical(fmt); return; end
+if strcmp(tipo, 'ristampa'), ristampa(fmt); return; end
 if nargin < 2, fmt = ''; end
 testo = sprintf(fmt, varargin{:});
+if strcmp(tipo, 'avviso'), ro_risultati('avviso', '%s', strtrim(testo)); end
 % eventuali a capo iniziali/finali restano fuori dallo stile
 lead = regexp(testo, '^\n*', 'match', 'once');
 tail = regexp(testo, '\n*$', 'match', 'once');
@@ -51,7 +58,13 @@ switch modo
     case 'matlab'
         switch stile
             case 'avviso'
-                fprintf(2, '%s%s%s', lead, corpo, tail);       % rosso
+                if cattura      % evalc: marco le righe, il rosso lo mette 'ristampa'
+                    righe = strsplit(corpo, sprintf('\n'));
+                    righe = cellfun(@(r) [marca() r], righe, 'UniformOutput', false);
+                    fprintf('%s%s%s', lead, strjoin(righe, sprintf('\n')), tail);
+                else
+                    fprintf(2, '%s%s%s', lead, corpo, tail);   % rosso
+                end
             otherwise
                 righe = strsplit(corpo, sprintf('\n'));
                 righe = cellfun(@(r) ['<strong>' r '</strong>'], righe, 'UniformOutput', false);
@@ -71,5 +84,28 @@ switch modo
         righe = strsplit(corpo, sprintf('\n'));
         righe = cellfun(@(r) [e '[' c 'm' r e '[0m'], righe, 'UniformOutput', false);
         fprintf('%s%s%s', lead, strjoin(righe, sprintf('\n')), tail);
+end
+end
+
+function m = marca()
+m = '@@ROSSO@@';
+end
+
+function ristampa(testo)
+% stampa testo catturato: le righe marcate vanno in rosso (stderr, MATLAB)
+m = marca();
+if isempty(strfind(testo, m))
+    fprintf('%s', testo);
+    return
+end
+righe = strsplit(testo, sprintf('\n'));
+for k = 1:numel(righe)
+    r = righe{k};
+    if k < numel(righe), nl = sprintf('\n'); else, nl = ''; end
+    if strncmp(r, m, numel(m))
+        fprintf(2, '%s%s', r(numel(m)+1:end), nl);
+    else
+        fprintf('%s%s', r, nl);
+    end
 end
 end

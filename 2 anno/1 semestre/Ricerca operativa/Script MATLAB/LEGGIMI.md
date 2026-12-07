@@ -12,7 +12,10 @@ Requisiti: MATLAB con **Symbolic Math Toolbox** (serve solo per la parte PNL). F
 - `ACTIVE_SCRIPT_GENERICO.m`: f, g, h scritte come espressioni qualsiasi in `x1`, `x2`.
 - I punti si scrivono come testo: `{'(1, 0)', '(-1/6, sqrt(143)/6)'}`; `{}` = lo script li trova tutti.
 - Una radice tra i coefficienti si scrive `sqrt(sym(2))`: con `sqrt(2)` lo script si ferma e lo segnala, invece di approssimarla.
+- Nelle reti il flusso è in un riquadro `>>>>> ... <<<<<` dopo ogni base (arco, x, u, T/L/U, costo) e in un riquadro **SOLUZIONE** alla fine di ogni esercizio (flusso ottimo o finale, albero di Dijkstra con π e p, flusso massimo con taglio).
+- **Prima i risultati, poi lo svolgimento.** Gli ACTIVE_SCRIPT calcolano tutti gli esercizi (una riga "Esercizio ... fatto" per ognuno) e poi stampano due parti: **RISULTATI** (le tabelle del compito e le risposte, in grassetto: da controllare per prime) e **SVOLGIMENTO** (tutti i passaggi, esercizio per esercizio: servono per trovare dove hai sbagliato). `STAMPA.riassunto`: `'inizio'` (default), `'fine'` (risultati in fondo, li vedi senza scorrere), `'solo'` (niente svolgimento), `'diretto'` (svolgimento stampato mentre calcola, RISULTATI in fondo: utile se lo script sembra fermo). Se nel tuo ACTIVE_SCRIPT manca la riga, vale `'inizio'`.
 - L'output è evidenziato: banner all'inizio e alla fine di ogni esercizio, titoli e risultati in grassetto, avvisi in rosso. `STAMPA.colori = false` per il testo semplice (con `diary`).
+- `esempio_simulazione_2_12.m` e `esempi_simulazioni_2compitino.m` chiamano le funzioni una per una: lì l'output resta nell'ordine dei calcoli, senza la parte RISULTATI.
 
 1. In MATLAB vai nella cartella `Script MATLAB` (oppure `addpath` sulla cartella).
 2. Apri `esempio_simulazione_2_12.m`: è il compito del 2-12 risolto per intero. Copialo e cambia i dati.
@@ -28,7 +31,14 @@ Gli script non chiedono mai input e finiscono da soli. Le parti di rete sono ist
 - `esempio_simulazione_2_12.m` intero (F5): circa 40 secondi;
 - `esempi_simulazioni_2compitino.m` intero (F5): circa 2-3 minuti, perché fa tutte e 5 le simulazioni.
 
-Mentre lavora, in basso a sinistra MATLAB scrive *Busy* e lo script stampa "(controllo numerico in corso...)". Per vedere un esercizio alla volta clicca nella sezione e premi **Ctrl+Invio** (Esegui sezione) invece di F5. Se vuoi davvero interrompere: **Ctrl+C** nella Command Window.
+Mentre lavora, in basso a sinistra MATLAB scrive *Busy*; con gli ACTIVE_SCRIPT compare "Esercizio ... fatto" quando un esercizio è finito. Per vedere un esercizio alla volta clicca nella sezione e premi **Ctrl+Invio** (Esegui sezione) invece di F5. Se vuoi davvero interrompere: **Ctrl+C** nella Command Window.
+
+### All'esame: come non perdere tempo
+
+- **Reti (es. 1 e 2):** sempre meno di un secondo (provate su 600 reti casuali, ottimo controllato con un altro risolutore).
+- **Es. 3, scrivi i punti** del testo in `ES3.punti`: è il caso veloce ed esatto. Con `ES3.punti = {}` lo script cerca da solo i punti LKKT; se le soluzioni hanno radici "brutte" (equazioni di 3° o 4° grado) la ricerca può durare minuti e a volte perde dei punti. In quel caso compare in rosso "la ricerca automatica ha PERSO dei punti LKKT".
+- **Usa `ESEGUI`** per calcolare solo gli esercizi che ti servono in quel momento.
+- **Se sembra fermo:** Ctrl+C, poi `STAMPA.riassunto = 'diretto';` e rilancia: vedi i calcoli mentre li fa.
 
 ## Esercizio 1: simplesso su reti
 
@@ -78,6 +88,7 @@ pnl_lkkt(f, g, h, [x1 x2], opz)
 - Convessità di f e dei vincoli (hessiane), "il problema è convesso o concavo?".
 - Regolarità: vincoli lineari, Slater, oppure LICQ; trova i **punti non regolari**.
 - Per ogni punto: vincoli attivi, sistema, moltiplicatori (anche **non unici** nei punti non regolari), segni, H_xx L, cono critico, condizione del secondo ordine.
+- **Direzioni di ascesa/discesa** (`ES3.direzioni`): prima al primo ordine (d rettilinea ammissibile, segno di ∇f·d); se manca, al secondo ordine: d con ∇f·d = 0 (φ'' = dᵀH_f d) e **lungo il bordo** del vincolo attivo (tangente, λ con ∇f = −λ∇g, φ'' = dᵀ(H_f + λH_g)d: la parabola della restrizione di f al bordo). Il valore f(x + 0.001 d) − f(x) è solo un controllo.
 - Ogni conclusione è confrontata con un **controllo numerico** (punti ammissibili vicini): se non coincidono lo segnala.
 - Tabella finale *x / λ / μ / f / Max glob / Max loc / Min glob / Min loc / Sella*.
 - Per i vincoli lineari di un poliedro basta `g = A*[x1; x2] - b` (es. "il punto (4,5) è ottimo?").
@@ -93,6 +104,7 @@ pnl_gradiente_proiettato(f, [x1 x2], A, b, [5/3 2/3], 1)
 pnl_frank_wolfe(f, [x1 x2], A, b, [5/3 2/3], 1)
 ```
 
+- **"Il punto x̄ è ottimo?"** (`pnl_ottimo_poliedro`, chiamato da `ES4.punto_ottimo`): prima i trucchi della lezione, ognuno solo dove vale. Ordine: ammissibilità → convessità (autovalori di H) → teorema dei vertici (solo f concava + min o f convessa + max) → direzione ammissibile di discesa/ascesa (vale sempre, dice subito NO) → problema convesso + LKKT ⇒ SÌ → secondo ordine esatto (φ(t) è una parabola) → confronto con vertici e punti stazionari sui lati. Poi la riprova con il calcolo LKKT completo, che segnala se le due risposte non coincidono (`ES4.lkkt_completo = false` per saltarla).
 - Numero di passi come sesto argomento; `struct('obiettivo','max')` per i problemi di massimo.
 - Gradiente proiettato: vincoli attivi, M, H, d, test sui moltiplicatori quando d = 0 (toglie la riga giusta), t^ con tutti i rapporti, φ(t), passo, tabella *Punto / M / H / Direzione / Max spostamento / Passo / Nuovo punto*.
 - Frank-Wolfe: vertici del poliedro, valori del linearizzato (segnala le parità), direzione, φ(t), passo in [0,1], tabella del compito.
@@ -114,9 +126,11 @@ pnl_frank_wolfe(f, [x1 x2], A, b, [5/3 2/3], 1)
 | `pnl_lkkt.m` | LKKT, classificazione, direzioni (es. 3 e "è ottimo?" dell'es. 4) |
 | `pnl_gradiente_proiettato.m` | gradiente proiettato (es. 4) |
 | `pnl_frank_wolfe.m` | Frank-Wolfe (es. 4) |
+| `pnl_ottimo_poliedro.m` | "x̄ è ottimo?" con i trucchi della lezione (es. 4) |
 | `esempio_simulazione_2_12.m` | il compito del 2-12 risolto |
 | `esempi_simulazioni_2compitino.m` | le 5 simulazioni risolte |
 | `ACTIVE_SCRIPT_COEFFICIENTI.m` | il compito intero, PNL con soli coefficienti (default 2-12) |
 | `ACTIVE_SCRIPT_GENERICO.m` | il compito intero, PNL con funzioni qualsiasi (default 2-12) |
+| `ro_flusso.m` | riquadro evidenziato con il flusso arco per arco |
 | `ro_compito.m` | esegue gli esercizi per i due ACTIVE_SCRIPT |
 | `ro_*.m` | funzioni di servizio (tabelle, frazioni, simbolici) |

@@ -34,9 +34,9 @@ testo = sprintf('phi(t) = %s, phi''(t) = %s', ro_sym2str(phi), ro_sym2str(expand
 if numel(r) > 0
     testo = [testo, sprintf(' = 0 per t = %s', strjoin(arrayfun(@(k) ro_sym2str(r(k)), 1:numel(r), 'UniformOutput', false), ', '))];
 end
-testo = [testo, sprintf('. Candidati in [0, %s]: ', ro_sym2str(tmax))];
+testo = [testo, sprintf('\n   t in [0, %s]: ', ro_sym2str(tmax))];
 testo = [testo, strjoin(arrayfun(@(k) sprintf('phi(%s) = %s', ro_sym2str(cand(k)), ro_sym2str(simplify(subs(phi, t, cand(k))))), 1:numel(cand), 'UniformOutput', false), ', ')];
-testo = [testo, sprintf(' -> %s in t = %s', verso, ro_sym2str(ts))];
+testo = [testo, sprintf(' -> %s: t = %s', verso, ro_sym2str(ts))];
 if isinf(double(tmax))
     % controllo illimitatezza
     big = double(max([double(cand), 1])) * 1e3 + 1e3;

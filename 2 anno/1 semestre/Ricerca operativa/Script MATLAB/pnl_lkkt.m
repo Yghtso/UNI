@@ -92,31 +92,31 @@ else
 end
 minconv = Dconv && (tf >= 1 || tf == 3);
 maxconc = Dconv && (tf <= -1 || tf == 3);
-fprintf('Il problema di MINIMO %s convesso.  Il problema di MASSIMO %s concavo (convesso come max).\n', ...
+fprintf('Min: %s convesso.  Max: %s concavo.\n', ...
     ternario(minconv, 'E''', 'NON e'''), ternario(maxconc, 'E''', 'NON e'''));
-if minconv, fprintf('  -> ogni punto LKKT con lambda >= 0 e'' un MINIMO GLOBALE.\n'); end
-if maxconc, fprintf('  -> ogni punto LKKT con lambda <= 0 e'' un MASSIMO GLOBALE.\n'); end
+ro_risultati('riga', 'f %s;  D %s;  min %s convesso, max %s concavo', conv_str(tf), ternario(Dconv, 'convesso', 'non convesso'), ternario(minconv, 'E''', 'NON e'''), ternario(maxconc, 'E''', 'NON e'''));
+if minconv, fprintf('  -> LKKT con lambda >= 0 = MIN GLOBALE.\n'); end
+if maxconc, fprintf('  -> LKKT con lambda <= 0 = MAX GLOBALE.\n'); end
 
 % ---------- regolarita' ----------
 ro_stile('passo', '\n--- Regolarita'' del dominio ---\n');
 tuttiaff = all(affine) && all(haff);
 regolare_glob = false;
 if tuttiaff
-    fprintf('Tutti i vincoli sono lineari (affini): il dominio e'' REGOLARE in ogni punto.\n');
+    fprintf('Vincoli lineari: dominio REGOLARE.\n');
     regolare_glob = true;
 elseif all(gconv) && all(haff)
     xs = slater(gn, hn, n, opz.box);
     if ~isempty(xs) && q == 0
-        fprintf('Slater: g convesse e g(x^) < 0 in x^ = %s (', vec2s(xs));
+        fprintf('Slater: g%s < 0 (', vec2s(xs));
         fprintf('%s', strjoin(arrayfun(@(i) sprintf('g%d = %s', i, ro_num(round(gn{i}(xs) * 1e6) / 1e6)), 1:p, 'UniformOutput', false), ', '));
-        fprintf('): il dominio e'' REGOLARE.\n');
+        fprintf('): dominio REGOLARE.\n');
         regolare_glob = true;
     else
-        fprintf('Slater non verificata automaticamente: controllo LICQ nei punti.\n');
+        fprintf('Slater non verificata: controllo LICQ nei punti.\n');
     end
 else
-    fprintf('Ci sono vincoli non convessi: Slater non si applica. Controllo LICQ\n');
-    fprintf('(gradienti dei vincoli attivi linearmente indipendenti) nei punti.\n');
+    fprintf('Vincoli non convessi: niente Slater, controllo LICQ nei punti.\n');
 end
 nonreg = punti_non_regolari(g, h, Jg, Jh, vars, gn, hn);
 if ~isempty(nonreg)
@@ -129,9 +129,15 @@ elseif ~regolare_glob
     fprintf('il dominio e'' REGOLARE (LICQ in ogni punto).\n');
     regolare_glob = true;
 end
+if regolare_glob
+    ro_risultati('riga', 'Dominio REGOLARE');
+else
+    ro_risultati('riga', 'Dominio NON regolare in: %s', strjoin(arrayfun(@(k) ro_sym2str(nonreg(k, :)), 1:size(nonreg, 1), 'UniformOutput', false), ', '));
+end
 
 % ---------- punti ----------
 P = opz.punti;
+cercati = isempty(P);
 if isempty(P)
     ro_stile('passo', '\n--- Ricerca dei punti LKKT (per ogni insieme di vincoli attivi) ---\n');
     P = trova_punti(f, g, h, gf, Jg, Jh, vars, gn, hn);
@@ -145,7 +151,6 @@ np = size(P, 1);
 fprintf('\nLagrangiana: L = f');
 for i = 1:p, fprintf(' + lambda%d*g%d', i, i); end
 for j = 1:q, fprintf(' + mu%d*h%d', j, j); end
-fprintf('\nSistema: grad f + sum lambda_i grad g_i + sum mu_j grad h_j = 0, lambda_i g_i = 0, x in D\n');
 
 info = cell(np, 1);
 for k = 1:np
@@ -163,7 +168,7 @@ else
         fprintf('Compattezza di D non verificabile automaticamente (usa opz.compatto).\n');
         comp = false;
     elseif comp
-        fprintf('D chiuso e limitato (test numerico su semirette): COMPATTO.\n');
+        fprintf('D chiuso e limitato: COMPATTO.\n');
     else
         ro_stile('risultato', 'D NON e'' limitato (test numerico): niente Weierstrass.\n');
     end
@@ -171,15 +176,13 @@ end
 vals = cellfun(@(s) s.fval, info);
 okp = cellfun(@(s) s.amm, info);
 if comp
-    fprintf('Weierstrass: esistono massimo e minimo globale.');
     if regolare_glob
-        fprintf(' Il dominio e'' regolare, quindi sono punti LKKT:\nbasta confrontare i valori di f.\n');
+        fprintf('Weierstrass: max e min globali esistono e sono punti LKKT (confronto f).\n');
     else
-        fprintf(' Il dominio NON e'' regolare ovunque: i globali sono tra i punti\nLKKT e i punti non regolari (inclusi sopra).\n');
+        fprintf('Weierstrass: max e min globali tra i punti LKKT e quelli non regolari (confronto f).\n');
     end
 end
-fprintf('(controllo numerico su una griglia di punti ammissibili, qualche secondo...)\n'); drawnow;
-[vmin, vmax] = campiona(fn, gn, hn, n, opz.box);
+[vmin, vmax, ymin, ymax] = campiona(fn, gn, hn, n, opz.box);
 if bordo_ammissibile(gn, hn, n, opz.box)
     ro_stile('avviso', 'ATTENZIONE: D esce dal riquadro [%g, %g]^2 del controllo numerico: il controllo vede solo\nla parte di D dentro il riquadro. Se D e'' limitato allarga il riquadro (ES3.box) (i risultati teorici non cambiano).\n', opz.box(1), opz.box(2));
 end
@@ -205,7 +208,17 @@ for k = 1:np
     if s.maxglob, s.locmax = true; s.sella = false; end
     info{k} = s;
 end
-fprintf('Controllo numerico su punti ammissibili in [%g, %g]^%d: min f ~ %.6g, max f ~ %.6g\n', opz.box(1), opz.box(2), n, vmin, vmax);
+fprintf('Verifica su griglia in [%g, %g]^%d: min f ~ %.6g, max f ~ %.6g\n', opz.box(1), opz.box(2), n, vmin, vmax);
+% la griglia sottostima gli estremi: se trova di meglio, mancano dei punti
+if cercati && comp && any(okp)
+    tolg = 1e-6 * max(1, max(abs([fminL, fmaxL])));
+    if vmin < fminL - tolg
+        ro_stile('avviso', 'ATTENZIONE: la ricerca automatica ha PERSO dei punti LKKT: f vale ~%.6g vicino a (%.4g, %.4g), meno del minimo\ndei punti trovati (%.6g). Il MINIMO globale non e'' in tabella: scrivi i punti in ES3.punti.\n', vmin, ymin(1), ymin(2), fminL);
+    end
+    if vmax > fmaxL + tolg
+        ro_stile('avviso', 'ATTENZIONE: la ricerca automatica ha PERSO dei punti LKKT: f vale ~%.6g vicino a (%.4g, %.4g), piu'' del massimo\ndei punti trovati (%.6g). Il MASSIMO globale non e'' in tabella: scrivi i punti in ES3.punti.\n', vmax, ymax(1), ymax(2), fmaxL);
+    end
+end
 
 % ---------- tabella ----------
 ro_stile('titolo', '\n=== Tabella riassuntiva (come nel compito) ===\n');
@@ -223,6 +236,7 @@ for k = 1:np
     righe(end+1, :) = r; %#ok<AGROW>
 end
 ro_tab(intest, righe);
+ro_risultati('tab', intest, righe);
 for k = 1:np
     if ~isempty(info{k}.notaglob)
         fprintf('(%s: globale deciso con %s)\n', ro_sym2str(P(k, :)), info{k}.notaglob);
@@ -234,7 +248,7 @@ D = opz.direzioni;
 if ~isempty(D)
     if ~isa(D, 'sym'), D = ro_sym(D); end
     for k = 1:size(D, 1)
-        direzioni(D(k, :), f, g, h, gf, Jg, Jh, vars, fn, gn, hn, affine, haff);
+        direzioni(D(k, :), f, g, h, gf, Jg, Jh, vars, fn, gn, hn, affine, haff, Hf, Hg, Hh);
     end
 end
 R = struct('punti', P, 'info', {info});
@@ -355,7 +369,7 @@ end
 for i = 1:nc
     for j = i + 1:nc
         d = simplify(J(i, 1) * J(j, 2) - J(i, 2) * J(j, 1));
-        if isAlways(d == 0)
+        if isempty(symvar(d)) && double(d) == 0   % (senza isAlways: niente warning "Unable to prove")
             continue   % gradienti sempre paralleli (es. vincoli lineari paralleli)
         end
         S = ro_solve([cons(i) == 0; cons(j) == 0; d == 0], vars);
@@ -409,7 +423,7 @@ for mask = 0:2^p - 1
     trovati = {};
     for r = 1:size(sol, 1)
         x = sol(r, 1:n);
-        xd = double(x);
+        xd = double(x); if all(abs(imag(xd(:))) < 1e-9), xd = real(xd); end
         ok = true;
         for i = 1:p, ok = ok && gn{i}(xd) <= 1e-9; end
         if ok
@@ -428,7 +442,7 @@ end
 function s = analizza(x, f, g, h, gf, Hf, Jg, Jh, Hg, Hh, vars, fn, gn, hn, p, q, n, affine, haff)
 s = struct('amm', true, 'fval', NaN, 'f', sym(0), 'lstr', '', 'mstr', '', 'cand_min', false, 'cand_max', false, ...
     'locmin', false, 'locmax', false, 'sella', false, 'minglob', false, 'maxglob', false, 'reg', true, 'notaglob', '');
-xd = double(x);
+xd = double(x); if all(abs(imag(xd(:))) < 1e-9), xd = real(xd); end
 ro_stile('passo', '\n------ Punto x = %s ------\n', ro_sym2str(x));
 gv = simplify(subs(g, vars, x)); hv = simplify(subs(h, vars, x));
 for i = 1:p, fprintf('g%d(x) = %s', i, ro_sym2str(gv(i))); if i < p, fprintf(', '); end; end
@@ -441,7 +455,7 @@ if any(gvd > 1e-9) || any(abs(hvd) > 1e-9)
     return
 end
 att = find(abs(gvd) < 1e-9)';
-s.f = simplify(subs(f, vars, x)); s.fval = double(s.f);
+s.f = simplify(subs(f, vars, x)); s.fval = double(s.f); if abs(imag(s.fval)) < 1e-9, s.fval = real(s.fval); end
 fprintf('Vincoli attivi: %s.   f(x) = %s\n', lista(att, 'g'), ro_sym2str(s.f));
 gfx = simplify(subs(gf, vars, x));
 fprintf('grad f(x) = %s\n', ro_sym2str(gfx));
@@ -456,7 +470,7 @@ if nm == 0
     reg = true;
     fprintf('Nessun vincolo attivo: punto interno, regolare.\n');
     if any(abs(double(gfx)) > 1e-12)
-        ro_stile('risultato', 'grad f(x) ~= 0 in un punto interno: x NON e'' un punto LKKT (non e'' stazionario).\n');
+        ro_stile('risultato', 'Punto interno con grad f(x) ~= 0: NON e'' LKKT.\n');
         s.lstr = 'nessuno (non LKKT)';
         num = locale_num(xd, fn, gn, hn, s.fval);
         fprintf('Controllo numerico: %s\n', num);
@@ -467,11 +481,11 @@ else
     lin = all(affine(att)) && all(haff);
     reg = rk == nm || lin;
     if rk == nm
-        fprintf('Gradienti dei vincoli attivi linearmente indipendenti (rango %d): punto REGOLARE.\n', rk);
+        fprintf('Gradienti attivi indipendenti (rango %d): REGOLARE.\n', rk);
     elseif lin
-        fprintf('Vincoli attivi lineari: punto regolare (anche se i gradienti sono dipendenti).\n');
+        fprintf('Vincoli attivi lineari: REGOLARE.\n');
     else
-        fprintf('Gradienti dei vincoli attivi DIPENDENTI (rango %d < %d): punto NON REGOLARE.\n', rk, nm);
+        fprintf('Gradienti attivi DIPENDENTI (rango %d < %d): NON REGOLARE.\n', rk, nm);
     end
 end
 s.reg = reg;
@@ -497,7 +511,7 @@ if nm > 0
         sol = simplify(A(righe, :) \ rhs(righe));
         res = simplify(A * sol - rhs);
         if any(abs(double(res)) > 1e-9)
-            ro_stile('risultato', 'Il sistema NON ha soluzione: x NON e'' un punto LKKT.\n');
+            ro_stile('risultato', 'Sistema senza soluzione: NON e'' LKKT.\n');
             s.lstr = 'nessuno (non LKKT)';
             s.mstr = '';
             s.sella = false;
@@ -508,13 +522,12 @@ if nm > 0
         unico = false;
         lp = pinv(Ad) * rd;
         if norm(Ad * lp - rd) > 1e-7
-            fprintf('Il sistema NON ha soluzione: x NON e'' un punto LKKT (ma e'' non regolare:\n');
-            fprintf('potrebbe comunque essere un estremo, vedi controllo numerico).\n');
+            fprintf('Sistema senza soluzione: NON e'' LKKT (ma non regolare: puo'' essere un estremo, vedi verifica numerica).\n');
             s.lstr = 'nessuno';
         else
             N = null(Ad);
             fprintf('Infinite soluzioni: [%s] = %s + t*%s, t reale.\n', strjoin(nomi, ', '), vec2s(round(lp * 1e6) / 1e6), vec2s(round(N(:, 1) / max(abs(N(:, 1))) * 1e6) / 1e6));
-            fprintf('I moltiplicatori NON sono unici: il segno non permette di classificare il punto.\n');
+            fprintf('Moltiplicatori NON unici: il segno non classifica.\n');
             s.lstr = 'non unici';
         end
         sol = [];
@@ -541,16 +554,16 @@ if unico
     if isempty(att), ld = []; else, ld = double(lam(att)); end
     if isempty(ld) || all(abs(ld) < 1e-12)
         cand = 'entrambi';
-        fprintf('lambda = 0 sui vincoli attivi (o nessun vincolo attivo): candidato sia minimo sia massimo.\n');
+        fprintf('lambda = 0: candidato min e max.\n');
     elseif all(ld > -1e-12)
         cand = 'min';
-        fprintf('lambda >= 0: candidato MINIMO (non puo'' essere un massimo).\n');
+        fprintf('lambda >= 0: candidato MIN.\n');
     elseif all(ld < 1e-12)
         cand = 'max';
-        fprintf('lambda <= 0: candidato MASSIMO (non puo'' essere un minimo).\n');
+        fprintf('lambda <= 0: candidato MAX.\n');
     else
         cand = 'sella';
-        fprintf('Moltiplicatori DISCORDI: ne'' minimo ne'' massimo -> SELLA.\n');
+        fprintf('lambda discordi: SELLA.\n');
     end
 end
 s.cand_min = any(strcmp(cand, {'min', 'entrambi'}));
@@ -570,7 +583,7 @@ if unico && ~strcmp(cand, 'sella')
     W = simplify(subs(Jg(deboli, :), vars, x));
     if isempty(S)
         Z = sym(eye(n));
-        fprintf('Cono critico: nessun vincolo con moltiplicatore ~= 0 -> tutte le direzioni d');
+        fprintf('Cono critico: tutte le d (nessun lambda ~= 0)');
     else
         Z = nullsym(S, n);
         fprintf('Cono critico: {d : %s}', strjoin(arrayfun(@(r) sprintf('%s . d = 0', ro_sym2str(S(r, :))), 1:size(S, 1), 'UniformOutput', false), ', '));
@@ -588,12 +601,11 @@ elseif strcmp(cand, 'sella')
 end
 
 % ---- controllo numerico ----
-fprintf('(controllo numerico in corso...)\n'); drawnow;
 num = locale_num(xd, fn, gn, hn, s.fval);
-fprintf('Controllo numerico (punti ammissibili vicini): %s\n', num);
+fprintf('Verifica numerica: %s\n', num);
 if isempty(teo) || strcmp(teo, 'dubbio')
     fin = num;
-    if ~reg, fprintf('(punto non regolare: decide il controllo diretto/numerico)\n'); end
+    if ~reg, fprintf('(non regolare: decide la verifica numerica)\n'); end
 else
     fin = teo;
     if ~strcmp(teo, num)
@@ -807,8 +819,8 @@ for R = [1e2, 1e3, 1e4]
 end
 end
 
-function [vmin, vmax] = campiona(fn, gn, hn, n, box)
-vmin = Inf; vmax = -Inf;
+function [vmin, vmax, ymin, ymax] = campiona(fn, gn, hn, n, box)
+vmin = Inf; vmax = -Inf; ymin = [NaN; NaN]; ymax = [NaN; NaN];
 if n ~= 2, return; end
 if isempty(hn), npt = 401; else, npt = 101; end   % con uguaglianze ogni punto della griglia va proiettato sul vincolo
 pts = linspace(box(1), box(2), npt);
@@ -822,7 +834,9 @@ for a = pts
         amm = true;
         for i = 1:numel(gn), amm = amm && gn{i}(y) <= 1e-12; end
         if amm
-            v = fn(y); vmin = min(vmin, v); vmax = max(vmax, v);
+            v = fn(y);
+            if v < vmin, vmin = v; ymin = y; end
+            if v > vmax, vmax = v; ymax = y; end
         end
     end
 end
@@ -850,28 +864,28 @@ end
 end
 
 % ---------------------------------------------------------------------
-function direzioni(x, f, g, h, gf, Jg, Jh, vars, fn, gn, hn, affine, haff)
+function direzioni(x, f, g, h, gf, Jg, Jh, vars, fn, gn, hn, affine, haff, Hf, Hg, Hh)
 n = numel(vars);
-xd = double(x);
+xd = double(x); if all(abs(imag(xd(:))) < 1e-9), xd = real(xd); end
 ro_stile('passo', '\n--- Direzioni di ascesa e discesa in x = %s ---\n', ro_sym2str(x));
+ro_risultati('riga', 'Direzioni in %s (grad f = %s):', ro_sym2str(x), ro_sym2str(simplify(subs(gf, vars, x)).'));
 gv = double(subs(g, vars, x));
 att = find(abs(gv) < 1e-9)';
 gfx = simplify(subs(gf, vars, x));
-fprintf('grad f(x) = %s: d e'' di ascesa se grad f . d > 0, di discesa se < 0.\n', ro_sym2str(gfx));
+fprintf('grad f(x) = %s\n', ro_sym2str(gfx));
 Ga = simplify(subs(Jg(att, :), vars, x));
 for t = 1:numel(att)
     if affine(att(t))
-        fprintf('Vincolo g%d attivo e lineare: d ammissibile se %s . d <= 0\n', att(t), ro_sym2str(Ga(t, :)));
+        fprintf('g%d attivo (lineare): d ammissibile se %s . d <= 0\n', att(t), ro_sym2str(Ga(t, :)));
     else
-        fprintf('Vincolo g%d attivo: d ammissibile (in linea retta) se %s . d < 0\n', att(t), ro_sym2str(Ga(t, :)));
-        fprintf('   (con %s . d = 0 si resta ammissibili solo se la curvatura lo permette: controllo numerico)\n', ro_sym2str(Ga(t, :)));
+        fprintf('g%d attivo: d ammissibile (retta) se %s . d < 0\n', att(t), ro_sym2str(Ga(t, :)));
     end
 end
 if ~isempty(h)
     Gh = simplify(subs(Jh, vars, x));
     for j = 1:numel(h)
         fprintf('Vincolo h%d: serve %s . d = 0', j, ro_sym2str(Gh(j, :)));
-        if ~haff(j), fprintf(' (h non lineare: in linea retta si esce da D, si resta solo lungo la curva)'); end
+        if ~haff(j), fprintf(' (h non lineare: solo lungo la curva)'); end
         fprintf('\n');
     end
 end
@@ -894,8 +908,138 @@ for r = 1:size(cand, 1)
     if v > 1e-12 && isempty(asc), asc = d; end
     if v < -1e-12 && isempty(dis), dis = d; end
 end
+fprintf('Primo ordine (segno di grad f . d):\n');
 riporta('ascesa', asc, gfd, xd, fn);
 riporta('discesa', dis, gfd, xd, fn);
+if ~isempty(asc) && ~isempty(dis), return; end
+if n ~= 2, return; end
+
+% ---- secondo ordine: direzioni con grad f . d = 0 ----
+% (a) rettilinee ammissibili con grad f . d = 0: phi''(0) = d' H_f d
+% (b) lungo il bordo di un vincolo attivo NON lineare (curva g_i = 0 o h_j = 0):
+%     d = tangente; se grad f . d = 0 allora grad f = -lambda grad g_i e
+%     phi''(0) = d' (H_f + lambda H_gi) d   (restrizione di f al bordo)
+ro_stile('passo', 'Secondo ordine (d con grad f . d = 0):\n');
+HfS = simplify(subs(Hf, vars, x)); Hfx = double(HfS);
+trov = struct('asc', false, 'dis', false);
+% (a) rettilinee
+for r = 1:size(cand, 1)
+    d = cand(r, :)';
+    if abs(gfd * d) > 1e-12 || ~amm_dir(xd(:), d, gn, hn), continue; end
+    q2 = d' * Hfx * d;
+    tipo = segno2(q2);
+    if isempty(tipo) || trov.(tipo), continue; end
+    if (strcmp(tipo, 'asc') && ~isempty(asc)) || (strcmp(tipo, 'dis') && ~isempty(dis)), continue; end
+    trov.(tipo) = true;
+    fprintf('d = %s: grad f . d = 0, phi''''(0) = d'' H_f d = %s %s 0\n', vec2s(d), ro_num(round(q2 * 1e9) / 1e9), ternario(q2 > 0, '>', '<'));
+    ro_stile('risultato', '=> %s (secondo ordine): d = %s   [f(x + 0.001 d) - f(x) = %.3g]\n', nome(tipo), vec2s(d), fn(xd(:) + 1e-3 * d) - fn(xd(:)));
+    ro_risultati('riga', '   %s: d = %s  (grad f . d = 0, d''H_f d = %s)', lower(nome(tipo)), vec2s(d), ro_num(round(q2 * 1e9) / 1e9));
+end
+% (b) lungo il bordo dei vincoli attivi non lineari
+vinc = {}; % {nome, grad simbolico, hessiana, funzione numerica, tipo}
+for t = 1:numel(att)
+    i = att(t);
+    if affine(i), continue; end
+    vinc(end+1, :) = {sprintf('g%d', i), simplify(subs(Jg(i, :), vars, x)), simplify(subs(Hg{i}, vars, x)), gn{i}, 'g'}; %#ok<AGROW>
+end
+for j = 1:numel(h)
+    if haff(j), continue; end
+    vinc(end+1, :) = {sprintf('h%d', j), simplify(subs(Jh(j, :), vars, x)), simplify(subs(Hh{j}, vars, x)), hn{j}, 'h'}; %#ok<AGROW>
+end
+for r = 1:size(vinc, 1)
+    G = vinc{r, 2}; Gd = double(G);
+    if norm(Gd) < 1e-12, continue; end
+    tg = [-G(2), G(1)];                       % tangente al bordo
+    tg = semplice(tg);                        % scalata: es. (0, 1), (1, sqrt(3))
+    for sg = [1, -1]
+        d = sg * tg(:); dd = double(d);
+        % gli ALTRI vincoli attivi devono restare soddisfatti lungo la curva
+        ok = true;
+        for t = 1:numel(att)
+            if strcmp(vinc{r, 1}, sprintf('g%d', att(t))), continue; end
+            if double(Ga(t, :)) * dd > 1e-12, ok = false; end
+        end
+        for jj = 1:numel(h)
+            if ~strcmp(vinc{r, 1}, sprintf('h%d', jj)), ok = false; end
+        end
+        if ~ok, continue; end
+        v1 = simplify(sum(gfx(:) .* d(:)));
+        if abs(double(v1)) > 1e-12
+            tipo = segno2(double(v1)); q2 = []; lam = [];
+        else
+            lam = simplify(-sum(gfx(:) .* G(:)) / sum(G(:) .* G(:)));
+            Hl = HfS + lam * vinc{r, 3};
+            q2s = simplify(sum(d(:) .* ro_mul(Hl, d(:))));
+            q2 = double(q2s);
+            tipo = segno2(q2);
+        end
+        if isempty(tipo) || trov.(tipo), continue; end
+        if (strcmp(tipo, 'asc') && ~isempty(asc)) || (strcmp(tipo, 'dis') && ~isempty(dis)), continue; end
+        % controllo numerico: ci si muove lungo il bordo (proiezione di Newton sulla curva)
+        y = curva(xd(:), dd / norm(dd), 1e-3, vinc{r, 4});
+        amm = true;
+        for i = 1:numel(gn), amm = amm && gn{i}(y) <= 1e-10; end
+        for jj = 1:numel(hn), amm = amm && abs(hn{jj}(y)) <= 1e-10; end
+        if ~amm, continue; end
+        trov.(tipo) = true;
+        fprintf('Bordo %s = 0: tangente d = %s (grad %s . d = 0)', vinc{r, 1}, ro_sym2str(d.'), vinc{r, 1});
+        if isempty(q2)
+            fprintf(', grad f . d = %s %s 0\n', ro_sym2str(v1), ternario(double(v1) > 0, '>', '<'));
+        else
+            fprintf(', grad f . d = 0\n');
+            fprintf('   grad f = -lambda grad %s con lambda = %s;  phi''''(0) = d'' (H_f + lambda H_%s) d = %s %s 0\n', ...
+                vinc{r, 1}, ro_sym2str(lam), vinc{r, 1}, ro_sym2str(q2s), ternario(q2 > 0, '>', '<'));
+            fprintf('   H_f + lambda H_%s = %s\n', vinc{r, 1}, ro_sym2str(Hl));
+            fprintf('   f lungo il bordo: parabola %s\n', ternario(q2 > 0, 'verso l''alto', 'verso il basso'));
+        end
+        if isempty(q2), anche = ''; else, anche = ' (anche -d)'; end
+        ro_stile('risultato', '=> %s lungo il bordo: d = %s%s   [f(x(0.001)) - f(x) = %.3g]\n', nome(tipo), ro_sym2str(d.'), anche, fn(y) - fn(xd(:)));
+        if isempty(q2)
+            ro_risultati('riga', '   %s lungo il bordo %s = 0: tangente d = %s (grad f . d = %s)', lower(nome(tipo)), vinc{r, 1}, ro_sym2str(d.'), ro_sym2str(v1));
+        else
+            ro_risultati('riga', '   %s lungo il bordo %s = 0: tangente d = %s, lambda = %s, phi''''(0) = %s', lower(nome(tipo)), vinc{r, 1}, ro_sym2str(d.'), ro_sym2str(lam), ro_sym2str(q2s));
+        end
+    end
+end
+if isempty(asc) && ~trov.asc
+    ro_stile('risultato', 'Ascesa: NON ESISTE (nemmeno al secondo ordine).\n');
+    ro_risultati('riga', '   ascesa: NON ESISTE');
+end
+if isempty(dis) && ~trov.dis
+    ro_stile('risultato', 'Discesa: NON ESISTE (nemmeno al secondo ordine).\n');
+    ro_risultati('riga', '   discesa: NON ESISTE');
+end
+end
+
+function d = semplice(d)
+% scala la tangente in modo leggibile: (0, +-1), (+-1, 0) oppure prima componente +-1
+dv = double(d);
+if abs(dv(1)) < 1e-12
+    d = d / abs(d(2));
+else
+    d = simplify(d / abs(d(1)));
+end
+end
+
+function t = segno2(v)
+if v > 1e-12, t = 'asc'; elseif v < -1e-12, t = 'dis'; else, t = ''; end
+end
+
+function s = nome(t)
+if strcmp(t, 'asc'), s = 'ASCESA'; else, s = 'DISCESA'; end
+end
+
+function y = curva(x, d, e, G)
+% punto sulla curva G = 0 a distanza ~e da x nella direzione tangente d
+y = x + e * d;
+for it = 1:50
+    gr = zeros(2, 1);
+    for k = 1:2
+        ek = zeros(2, 1); ek(k) = 1e-8;
+        gr(k) = (G(y + ek) - G(y - ek)) / 2e-8;
+    end
+    y = y - G(y) * gr / (gr' * gr);
+end
 end
 
 function ok = amm_dir(x, d, gn, hn)
@@ -909,9 +1053,10 @@ end
 
 function riporta(tipo, d, gfd, x, fn)
 if isempty(d)
-    fprintf('Direzione di %s ammissibile: NON ESISTE (nessuna direzione rettilinea ammissibile ha grad f . d %s 0).\n', ...
+    fprintf('%s: nessuna d rettilinea ammissibile con grad f . d %s 0\n', ...
         tipo, ternario(strcmp(tipo, 'ascesa'), '>', '<'));
 else
-    fprintf('Direzione di %s: d = %s, grad f . d = %s; f(x + 0.001 d) - f(x) = %.3g\n', tipo, vec2s(d), ro_num(round(gfd * d * 1e9) / 1e9), fn(x(:) + 1e-3 * d) - fn(x(:)));
+    ro_stile('risultato', '%s: d = %s, grad f . d = %s %s 0   [f(x + 0.001 d) - f(x) = %.3g]\n', tipo, vec2s(d), ro_num(round(gfd * d * 1e9) / 1e9), ternario(gfd * d > 0, '>', '<'), fn(x(:) + 1e-3 * d) - fn(x(:)));
+    ro_risultati('riga', '   %s: d = %s  (grad f . d = %s)', tipo, vec2s(d), ro_num(round(gfd * d * 1e9) / 1e9));
 end
 end
