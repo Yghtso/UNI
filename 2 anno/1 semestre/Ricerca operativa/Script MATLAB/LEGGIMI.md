@@ -8,14 +8,23 @@ Requisiti: MATLAB con **Symbolic Math Toolbox** (serve solo per la parte PNL). F
 
 **Il modo più comodo: i due file `ACTIVE_SCRIPT_...`.** Hanno tutto il compito in un file, con ogni impostazione scritta per esteso e commentata (`ESEGUI`, `STAMPA`, `RETE`, `ES1`, `ES2a`, `ES2b`, `ES3`, `ES4`). I default sono quelli della simulazione del 2-12: cambi i numeri e premi F5.
 
-- `ACTIVE_SCRIPT_COEFFICIENTI.m`: per la PNL scrivi solo i 6 coefficienti di ogni quadratica, nell'ordine `[x1^2 x1*x2 x2^2 x1 x2 costante]`. Esempio: `-x1 + 3*x2^2` → `[0 0 3 -1 0 0]`. All'inizio stampa le funzioni ricostruite, da confrontare con il testo.
+- `ACTIVE_SCRIPT_COEFFICIENTI.m`: per la PNL scrivi solo i 6 coefficienti di ogni quadratica, nell'ordine `[x1^2 x1*x2 x2^2 x1 x2 costante]`. Esempio: `-x1 + 3*x2^2` → `[0 0 3 -1 0 0]`. Le funzioni ricostruite sono nella sezione DATI, da confrontare con il testo.
 - `ACTIVE_SCRIPT_GENERICO.m`: f, g, h scritte come espressioni qualsiasi in `x1`, `x2`.
 - I punti si scrivono come testo: `{'(1, 0)', '(-1/6, sqrt(143)/6)'}`; `{}` = lo script li trova tutti.
 - Una radice tra i coefficienti si scrive `sqrt(sym(2))`: con `sqrt(2)` lo script si ferma e lo segnala, invece di approssimarla.
-- Nelle reti il flusso è in un riquadro `>>>>> ... <<<<<` dopo ogni base (arco, x, u, T/L/U, costo) e in un riquadro **SOLUZIONE** alla fine di ogni esercizio (flusso ottimo o finale, albero di Dijkstra con π e p, flusso massimo con taglio).
-- **Prima i risultati, poi lo svolgimento.** Gli ACTIVE_SCRIPT calcolano tutti gli esercizi (una riga "Esercizio ... fatto" per ognuno) e poi stampano due parti: **RISULTATI** (le tabelle del compito e le risposte, in grassetto: da controllare per prime) e **SVOLGIMENTO** (tutti i passaggi, esercizio per esercizio: servono per trovare dove hai sbagliato). `STAMPA.riassunto`: `'inizio'` (default), `'fine'` (risultati in fondo, li vedi senza scorrere), `'solo'` (niente svolgimento), `'diretto'` (svolgimento stampato mentre calcola, RISULTATI in fondo: utile se lo script sembra fermo). Se nel tuo ACTIVE_SCRIPT manca la riga, vale `'inizio'`.
-- L'output è evidenziato: banner all'inizio e alla fine di ogni esercizio, titoli e risultati in grassetto, avvisi in rosso. `STAMPA.colori = false` per il testo semplice (con `diary`).
-- `esempio_simulazione_2_12.m` e `esempi_simulazioni_2compitino.m` chiamano le funzioni una per una: lì l'output resta nell'ordine dei calcoli, senza la parte RISULTATI.
+- **Ogni esercizio ha tre sezioni, sempre nello stesso ordine:**
+  1. `==== DATI ====`: i dati che hai inserito (tabella archi con c e u, b, T/U, f e vincoli, punti, x0...). Confrontali con il testo prima di tutto.
+  2. `==== TABELLE ====`: le tabelle del compito (base data, passi, Dijkstra, FFEK, tabella LKKT, gradiente proiettato, Frank-Wolfe) e le risposte. Sono quelle da confrontare con le tue.
+  3. `==== CALCOLI ====`: tutti i passaggi, per trovare dove hai sbagliato.
+- **Le intestazioni hanno sempre la stessa forma per lo stesso tipo di cosa:**
+  - `#### ESERCIZIO ...` = inizio di un esercizio (la fine è dove inizia il successivo);
+  - `==== ... ====` = sezione (DATI, TABELLE, CALCOLI);
+  - `---- ... ----` = un metodo dentro la sezione (es. "Simplesso su reti", "FFEK dal flusso dato", "Riprova: LKKT completo");
+  - `>> ...` = un passo (Base 0, Passo 1, iter 2, Ricerca 1, Punto (1, 0), ...);
+  - `[...]` = il nome della tabella o del blocco che segue (Base data, Bellman, Flusso della base 1, Tabella LKKT, ...).
+- `STAMPA.riassunto`: `'inizio'` (default: DATI, TABELLE, CALCOLI), `'fine'` (DATI, CALCOLI, TABELLE: le tabelle in fondo, le vedi senza scorrere), `'solo'` (DATI e TABELLE, niente calcoli), `'diretto'` (i CALCOLI escono mentre li fa, poi le TABELLE: utile se lo script sembra fermo). Se nel tuo ACTIVE_SCRIPT manca la riga, vale `'inizio'`.
+- In MATLAB intestazioni e risultati sono in grassetto, gli avvisi in rosso (in Octave anche colori diversi per tipo). `STAMPA.colori = false` per il testo semplice (con `diary`).
+- `esempio_simulazione_2_12.m` e `esempi_simulazioni_2compitino.m` chiamano le funzioni una per una: lì non ci sono le sezioni DATI/TABELLE/CALCOLI, l'output resta nell'ordine dei calcoli.
 
 1. In MATLAB vai nella cartella `Script MATLAB` (oppure `addpath` sulla cartella).
 2. Apri `esempio_simulazione_2_12.m`: è il compito del 2-12 risolto per intero. Copialo e cambia i dati.
@@ -31,7 +40,7 @@ Gli script non chiedono mai input e finiscono da soli. Le parti di rete sono ist
 - `esempio_simulazione_2_12.m` intero (F5): circa 40 secondi;
 - `esempi_simulazioni_2compitino.m` intero (F5): circa 2-3 minuti, perché fa tutte e 5 le simulazioni.
 
-Mentre lavora, in basso a sinistra MATLAB scrive *Busy*; con gli ACTIVE_SCRIPT compare "Esercizio ... fatto" quando un esercizio è finito. Per vedere un esercizio alla volta clicca nella sezione e premi **Ctrl+Invio** (Esegui sezione) invece di F5. Se vuoi davvero interrompere: **Ctrl+C** nella Command Window.
+Mentre lavora, in basso a sinistra MATLAB scrive *Busy*; con gli ACTIVE_SCRIPT un esercizio compare tutto insieme quando è finito. Per vedere un esercizio alla volta clicca nella sezione e premi **Ctrl+Invio** (Esegui sezione) invece di F5. Se vuoi davvero interrompere: **Ctrl+C** nella Command Window.
 
 ### All'esame: come non perdere tempo
 

@@ -1,9 +1,11 @@
 function ro_stile(tipo, fmt, varargin)
 %RO_STILE  Stampa evidenziata nella Command Window.
 %   ro_stile('esercizio', testo)   banner grande di inizio esercizio
-%   ro_stile('fine', testo)        riga di fine esercizio
-%   ro_stile('titolo', fmt, ...)   titolo di un algoritmo (=====)
-%   ro_stile('passo', fmt, ...)    inizio di un passo / sezione (---)
+%   ro_stile('sezione', testo)     DATI / TABELLE / CALCOLI (====)
+%   ro_stile('titolo', fmt, ...)   titolo di un algoritmo (----)
+%   ro_stile('passo', fmt, ...)    inizio di un passo (>>)
+%   ro_stile('voce', fmt, ...)     nome di una tabella o di un blocco ([...])
+%   ro_stile('fine', testo)        non stampa niente (compatibilita')
 %   ro_stile('risultato', fmt, ...) risultato o risposta (in grassetto / verde)
 %   ro_stile('avviso', fmt, ...)   attenzione (in rosso)
 %   ro_stile('colori', true/false) accende/spegne gli stili (default acceso)
@@ -39,6 +41,14 @@ else
     modo = 'ansi';
 end
 
+% intestazioni standard: il chiamante passa solo il testo, la cornice e' fissa
+%   esercizio  ######## (banner)        sezione  ==== DATI / TABELLE / CALCOLI ====
+%   titolo     ---- algoritmo ----      passo    >> passo
+%   voce       [nome di una tabella o di un blocco di calcoli]
+if any(strcmp(tipo, {'sezione', 'titolo', 'passo', 'voce'}))
+    corpo = regexprep(corpo, '^[=\-<> ]+', '');
+    corpo = regexprep(corpo, '[=\-<> :]+$', '');
+end
 switch tipo
     case 'esercizio'
         riga = repmat('#', 1, 78);
@@ -46,8 +56,22 @@ switch tipo
         lead = sprintf('\n\n');
         stile = 'banner';
     case 'fine'
-        corpo = sprintf('%s fine %s %s', repmat('#', 1, 3), corpo, repmat('#', 1, max(3, 70 - numel(corpo))));
-        stile = 'fine';
+        return          % niente marcatore di fine esercizio
+    case 'sezione'
+        corpo = sprintf('==== %s %s', upper(corpo), repmat('=', 1, max(3, 72 - numel(corpo))));
+        lead = sprintf('\n');
+        stile = 'sezione';
+    case 'titolo'
+        corpo = sprintf('---- %s %s', corpo, repmat('-', 1, max(3, 72 - numel(corpo))));
+        lead = sprintf('\n');
+        stile = 'titolo';
+    case 'passo'
+        corpo = ['>> ', corpo];
+        lead = sprintf('\n');
+        stile = 'passo';
+    case 'voce'
+        corpo = ['[', corpo, ']'];
+        stile = 'voce';
     otherwise
         stile = tipo;
 end
@@ -73,6 +97,8 @@ switch modo
     case 'ansi'
         switch stile
             case 'banner',    c = '1;97;44';   % bianco grassetto su blu
+            case 'sezione',   c = '1;35';      % magenta grassetto
+            case 'voce',      c = '36';        % ciano
             case 'fine',      c = '2;36';      % ciano tenue
             case 'titolo',    c = '1;36';      % ciano grassetto
             case 'passo',     c = '1;33';      % giallo grassetto

@@ -39,16 +39,19 @@ p = numel(g); q = numel(h);
 if p == 0, g = sym(zeros(0, 1)); end
 if q == 0, h = sym(zeros(0, 1)); end
 
-ro_stile('titolo', '\n================ PNL: sistema LKKT ================\n');
-fprintf('f(x) = %s\n', ro_sym2str(f));
-for i = 1:p, fprintf('g%d(x) = %s <= 0\n', i, ro_sym2str(g(i))); end
-for j = 1:q, fprintf('h%d(x) = %s = 0\n', j, ro_sym2str(h(j))); end
+if ~ro_risultati('compito')       % in ro_compito f, g, h sono nella sezione DATI
+    ro_stile('titolo', 'Sistema LKKT');
+    fprintf('f(x) = %s\n', ro_sym2str(f));
+    for i = 1:p, fprintf('g%d(x) = %s <= 0\n', i, ro_sym2str(g(i))); end
+    for j = 1:q, fprintf('h%d(x) = %s = 0\n', j, ro_sym2str(h(j))); end
+end
 
 gf = jacobian(f, vars);
 Hf = hessian(f, vars);
 if p > 0, Jg = jacobian(g, vars); else, Jg = sym(zeros(0, n)); end
 if q > 0, Jh = jacobian(h, vars); else, Jh = sym(zeros(0, n)); end
-fprintf('\ngrad f = %s     H_f = %s\n', ro_sym2str(gf), ro_sym2str(Hf));
+ro_stile('voce', 'Gradienti e hessiane');
+fprintf('grad f = %s     H_f = %s\n', ro_sym2str(gf), ro_sym2str(Hf));
 Hg = cell(1, p); Hh = cell(1, q);
 for i = 1:p
     Hg{i} = hessian(g(i), vars);
@@ -66,7 +69,7 @@ for i = 1:p, gn{i} = fnum(g(i), vars); end
 for j = 1:q, hn{j} = fnum(h(j), vars); end
 
 % ---------- convessita' ----------
-ro_stile('passo', '\n--- Convessita'' ---\n');
+ro_stile('passo', 'Convessita''');
 [tf, sf] = tipo_hess(Hf, vars, opz.box);
 fprintf('f: H_f %s  ->  %s\n', sf, conv_str(tf));
 gconv = true(1, p); affine = true(1, p);
@@ -94,12 +97,13 @@ minconv = Dconv && (tf >= 1 || tf == 3);
 maxconc = Dconv && (tf <= -1 || tf == 3);
 fprintf('Min: %s convesso.  Max: %s concavo.\n', ...
     ternario(minconv, 'E''', 'NON e'''), ternario(maxconc, 'E''', 'NON e'''));
+ro_risultati('voce', 'Convessita'' e regolarita''');
 ro_risultati('riga', 'f %s;  D %s;  min %s convesso, max %s concavo', conv_str(tf), ternario(Dconv, 'convesso', 'non convesso'), ternario(minconv, 'E''', 'NON e'''), ternario(maxconc, 'E''', 'NON e'''));
 if minconv, fprintf('  -> LKKT con lambda >= 0 = MIN GLOBALE.\n'); end
 if maxconc, fprintf('  -> LKKT con lambda <= 0 = MAX GLOBALE.\n'); end
 
 % ---------- regolarita' ----------
-ro_stile('passo', '\n--- Regolarita'' del dominio ---\n');
+ro_stile('passo', 'Regolarita''');
 tuttiaff = all(affine) && all(haff);
 regolare_glob = false;
 if tuttiaff
@@ -121,12 +125,11 @@ end
 nonreg = punti_non_regolari(g, h, Jg, Jh, vars, gn, hn);
 if ~isempty(nonreg)
     for k = 1:size(nonreg, 1)
-        fprintf('PUNTO NON REGOLARE: %s (gradienti dei vincoli attivi linearmente dipendenti).\n', ro_sym2str(nonreg(k, :)));
+        fprintf('PUNTO NON REGOLARE: %s (gradienti attivi dipendenti).\n', ro_sym2str(nonreg(k, :)));
     end
     regolare_glob = false;
 elseif ~regolare_glob
-    fprintf('Non ho trovato punti ammissibili in cui i gradienti dei vincoli attivi sono dipendenti:\n');
-    fprintf('il dominio e'' REGOLARE (LICQ in ogni punto).\n');
+    fprintf('Nessun punto con gradienti attivi dipendenti: dominio REGOLARE (LICQ).\n');
     regolare_glob = true;
 end
 if regolare_glob
@@ -139,7 +142,7 @@ end
 P = opz.punti;
 cercati = isempty(P);
 if isempty(P)
-    ro_stile('passo', '\n--- Ricerca dei punti LKKT (per ogni insieme di vincoli attivi) ---\n');
+    ro_stile('passo', 'Ricerca dei punti LKKT');
     P = trova_punti(f, g, h, gf, Jg, Jh, vars, gn, hn);
     if ~isempty(nonreg)
         P = unisci(P, nonreg);
@@ -158,19 +161,19 @@ for k = 1:np
 end
 
 % ---------- globali ----------
-ro_stile('passo', '\n--- Massimi e minimi globali ---\n');
+ro_stile('passo', 'Massimi e minimi globali');
 if isfield(opz, 'compatto')
     comp = opz.compatto;
-    fprintf('D compatto: %s (indicato in opz.compatto).\n', ternario(comp, 'SI', 'NO'));
+    fprintf('D compatto: %s (da ES3.compatto).\n', ternario(comp, 'SI', 'NO'));
 else
     comp = compatto_num(gn, hn, n);
     if isempty(comp)
-        fprintf('Compattezza di D non verificabile automaticamente (usa opz.compatto).\n');
+        fprintf('Compattezza non verificabile (usa ES3.compatto).\n');
         comp = false;
     elseif comp
         fprintf('D chiuso e limitato: COMPATTO.\n');
     else
-        ro_stile('risultato', 'D NON e'' limitato (test numerico): niente Weierstrass.\n');
+        ro_stile('risultato', 'D NON limitato: niente Weierstrass.\n');
     end
 end
 vals = cellfun(@(s) s.fval, info);
@@ -184,7 +187,7 @@ if comp
 end
 [vmin, vmax, ymin, ymax] = campiona(fn, gn, hn, n, opz.box);
 if bordo_ammissibile(gn, hn, n, opz.box)
-    ro_stile('avviso', 'ATTENZIONE: D esce dal riquadro [%g, %g]^2 del controllo numerico: il controllo vede solo\nla parte di D dentro il riquadro. Se D e'' limitato allarga il riquadro (ES3.box) (i risultati teorici non cambiano).\n', opz.box(1), opz.box(2));
+    ro_stile('avviso', 'ATTENZIONE: D esce dal riquadro [%g, %g]^2 della verifica numerica: se D e'' limitato allarga ES3.box.\n', opz.box(1), opz.box(2));
 end
 fmaxL = max(vals(okp)); fminL = min(vals(okp));
 for k = 1:np
@@ -221,7 +224,6 @@ if cercati && comp && any(okp)
 end
 
 % ---------- tabella ----------
-ro_stile('titolo', '\n=== Tabella riassuntiva (come nel compito) ===\n');
 intest = {'x', 'lambda', 'mu', 'f(x)', 'Max glob', 'Max loc', 'Min glob', 'Min loc', 'Sella'};
 if q == 0, intest(3) = []; end
 righe = {};
@@ -235,8 +237,7 @@ for k = 1:np
     if q == 0, r(3) = []; end
     righe(end+1, :) = r; %#ok<AGROW>
 end
-ro_tab(intest, righe);
-ro_risultati('tab', intest, righe);
+ro_tabella('Tabella LKKT', intest, righe);
 for k = 1:np
     if ~isempty(info{k}.notaglob)
         fprintf('(%s: globale deciso con %s)\n', ro_sym2str(P(k, :)), info{k}.notaglob);
@@ -443,7 +444,7 @@ function s = analizza(x, f, g, h, gf, Hf, Jg, Jh, Hg, Hh, vars, fn, gn, hn, p, q
 s = struct('amm', true, 'fval', NaN, 'f', sym(0), 'lstr', '', 'mstr', '', 'cand_min', false, 'cand_max', false, ...
     'locmin', false, 'locmax', false, 'sella', false, 'minglob', false, 'maxglob', false, 'reg', true, 'notaglob', '');
 xd = double(x); if all(abs(imag(xd(:))) < 1e-9), xd = real(xd); end
-ro_stile('passo', '\n------ Punto x = %s ------\n', ro_sym2str(x));
+ro_stile('passo', 'Punto %s', ro_sym2str(x));
 gv = simplify(subs(g, vars, x)); hv = simplify(subs(h, vars, x));
 for i = 1:p, fprintf('g%d(x) = %s', i, ro_sym2str(gv(i))); if i < p, fprintf(', '); end; end
 if p > 0, fprintf('\n'); end
@@ -468,7 +469,7 @@ nm = size(A, 2);
 lam = sym(zeros(p, 1)); mu = sym(zeros(q, 1));
 if nm == 0
     reg = true;
-    fprintf('Nessun vincolo attivo: punto interno, regolare.\n');
+    fprintf('Nessun vincolo attivo: punto interno.\n');
     if any(abs(double(gfx)) > 1e-12)
         ro_stile('risultato', 'Punto interno con grad f(x) ~= 0: NON e'' LKKT.\n');
         s.lstr = 'nessuno (non LKKT)';
@@ -522,7 +523,7 @@ if nm > 0
         unico = false;
         lp = pinv(Ad) * rd;
         if norm(Ad * lp - rd) > 1e-7
-            fprintf('Sistema senza soluzione: NON e'' LKKT (ma non regolare: puo'' essere un estremo, vedi verifica numerica).\n');
+            fprintf('Sistema senza soluzione: NON LKKT (non regolare: decide la verifica numerica).\n');
             s.lstr = 'nessuno';
         else
             N = null(Ad);
@@ -609,7 +610,7 @@ if isempty(teo) || strcmp(teo, 'dubbio')
 else
     fin = teo;
     if ~strcmp(teo, num)
-        ro_stile('avviso', 'ATTENZIONE: la teoria dice "%s" ma il controllo numerico dice "%s": ricontrollare.\n', teo, num);
+        ro_stile('avviso', 'ATTENZIONE: teoria "%s", verifica numerica "%s".\n', teo, num);
     end
 end
 switch fin
@@ -867,8 +868,8 @@ end
 function direzioni(x, f, g, h, gf, Jg, Jh, vars, fn, gn, hn, affine, haff, Hf, Hg, Hh)
 n = numel(vars);
 xd = double(x); if all(abs(imag(xd(:))) < 1e-9), xd = real(xd); end
-ro_stile('passo', '\n--- Direzioni di ascesa e discesa in x = %s ---\n', ro_sym2str(x));
-ro_risultati('riga', 'Direzioni in %s (grad f = %s):', ro_sym2str(x), ro_sym2str(simplify(subs(gf, vars, x)).'));
+ro_stile('passo', 'Direzioni in %s', ro_sym2str(x));
+ro_risultati('voce', 'Direzioni in %s (grad f = %s)', ro_sym2str(x), ro_sym2str(simplify(subs(gf, vars, x)).'));
 gv = double(subs(g, vars, x));
 att = find(abs(gv) < 1e-9)';
 gfx = simplify(subs(gf, vars, x));
@@ -908,7 +909,7 @@ for r = 1:size(cand, 1)
     if v > 1e-12 && isempty(asc), asc = d; end
     if v < -1e-12 && isempty(dis), dis = d; end
 end
-fprintf('Primo ordine (segno di grad f . d):\n');
+ro_stile('voce', 'Primo ordine');
 riporta('ascesa', asc, gfd, xd, fn);
 riporta('discesa', dis, gfd, xd, fn);
 if ~isempty(asc) && ~isempty(dis), return; end
@@ -919,7 +920,7 @@ if n ~= 2, return; end
 % (b) lungo il bordo di un vincolo attivo NON lineare (curva g_i = 0 o h_j = 0):
 %     d = tangente; se grad f . d = 0 allora grad f = -lambda grad g_i e
 %     phi''(0) = d' (H_f + lambda H_gi) d   (restrizione di f al bordo)
-ro_stile('passo', 'Secondo ordine (d con grad f . d = 0):\n');
+ro_stile('voce', 'Secondo ordine (grad f . d = 0)');
 HfS = simplify(subs(Hf, vars, x)); Hfx = double(HfS);
 trov = struct('asc', false, 'dis', false);
 % (a) rettilinee

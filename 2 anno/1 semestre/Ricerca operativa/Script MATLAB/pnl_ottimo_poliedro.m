@@ -33,11 +33,12 @@ gf = jacobian(f, vars).';
 H = hessian(f, vars);
 R = struct('ottimo', '?', 'motivo', '');
 
-ro_stile('titolo', '\n================ %s e'' la soluzione ottima? (%s) ================\n', ro_sym2str(x.'), upper(opz.obiettivo));
-fprintf('f(x) = %s, grad f = %s, H_f = %s\n', ro_sym2str(f), ro_sym2str(gf.'), ro_sym2str(H));
+ro_stile('titolo', '%s e'' ottimo? (%s)', ro_sym2str(x.'), upper(opz.obiettivo));
+if ~ro_risultati('compito'), fprintf('f(x) = %s\n', ro_sym2str(f)); end
+fprintf('grad f = %s, H_f = %s\n', ro_sym2str(gf.'), ro_sym2str(H));
 
 % ---------- 1. ammissibilita' ----------
-ro_stile('passo', '\n--- 1. x e'' ammissibile? ---\n');
+ro_stile('passo', '1. Ammissibilita''');
 Ax = ro_mul(A, x);
 att = [];
 for i = 1:m
@@ -54,7 +55,7 @@ g = simplify(subs(gf, vars, x.'));
 fprintf('f(x) = %s, grad f(x) = %s\n', ro_sym2str(fx), ro_sym2str(g.'));
 
 % ---------- 2. convessita' ----------
-ro_stile('passo', '\n--- 2. f e'' convessa o concava? ---\n');
+ro_stile('passo', '2. Convessita''');
 quad = isempty(symvar(H));
 conv = false; conc = false;
 if quad
@@ -83,7 +84,7 @@ limitato = n == 2 && ~isempty(V) && isempty(recessione(double(A)));
 
 % ---------- 3. teorema dei vertici ----------
 if vertici_ok && limitato
-    ro_stile('passo', '\n--- 3. Teorema dei vertici (f %s, %s): ottimo in un vertice ---\n', ...
+    ro_stile('passo', '3. Teorema dei vertici (f %s, %s): ottimo in un vertice', ...
         ternario(mx, 'convessa', 'concava'), ternario(mx, 'MASSIMO', 'MINIMO'));
     fv = sym(zeros(size(V, 1), 1));
     righe = cell(size(V, 1), 3);
@@ -103,17 +104,17 @@ if vertici_ok && limitato
     R.metodo = 'vertici';
     return
 elseif vertici_ok
-    fprintf('\n--- 3. Teorema dei vertici: NO (P illimitato o n ~= 2) ---\n');
+    ro_stile('passo', '3. Teorema dei vertici: NO (P illimitato o n ~= 2)');
 else
-    fprintf('\n--- 3. Teorema dei vertici: NO (serve f %s per il %s) ---\n', ...
+    ro_stile('passo', '3. Teorema dei vertici: NO (serve f %s per il %s)', ...
         ternario(mx, 'convessa', 'concava'), ternario(mx, 'massimo', 'minimo'));
 end
 
 % ---------- 4. direzioni al primo ordine ----------
-ro_stile('passo', '\n--- 4. Direzione ammissibile di %s? ---\n', ternario(mx, 'ASCESA', 'DISCESA'));
+ro_stile('passo', '4. Direzione ammissibile di %s', ternario(mx, 'ascesa', 'discesa'));
 Ai = A(att, :);
 if isempty(att)
-    fprintf('Nessun vincolo attivo: ogni d e'' ammissibile.\n');
+    fprintf('Nessun vincolo attivo: ogni d ammissibile.\n');
 else
     for t = 1:numel(att)
         fprintf('   d ammissibile per (%d) se %s . d <= 0\n', att(t), ro_sym2str(A(att(t), :)));
@@ -152,14 +153,14 @@ fprintf('Moltiplicatori: lambda = %s\n', ro_sym2str(lam.'));
 
 % ---------- 5a. problema convesso ----------
 if probconv
-    ro_stile('passo', '\n--- 5. Problema convesso e x LKKT ---\n');
+    ro_stile('passo', '5. Problema convesso e x LKKT');
     R = fine(R, 'SI', sprintf('problema convesso e x LKKT (lambda = %s): %s globale.', ro_sym2str(lam.'), ternario(mx, 'massimo', 'minimo')));
     R.metodo = 'convesso';
     return
 end
 
 % ---------- 5b. secondo ordine ----------
-ro_stile('passo', '\n--- 5. Secondo ordine (d ammissibili con grad f . d = 0) ---\n');
+ro_stile('passo', '5. Secondo ordine (grad f . d = 0)');
 if ~quad
     fprintf('f non quadratica: decide il calcolo LKKT completo.\n');
     R = fine(R, '?', 'decidere con il calcolo LKKT completo.'); return
@@ -196,8 +197,7 @@ if ~limitato
     R = fine(R, 'LOCALE', sprintf('%s locale; P non limitato o n ~= 2: il globale non si decide qui.', ternario(mx, 'massimo', 'minimo')));
     return
 end
-ro_stile('passo', '\n--- 6. Globale: confronto con tutti i candidati (P compatto) ---\n');
-fprintf('Candidati: vertici, stazionari sui lati, stazionario interno.\n');
+ro_stile('passo', '6. Globale: vertici, stazionari sui lati e interno');
 [Pc, desc] = candidati_globali(f, vars, A, b, V, Vatt, gf);
 fc = arrayfun(@(k) double(subs(f, vars, Pc(k, :))), 1:size(Pc, 1));
 righe = cell(size(Pc, 1), 3);
@@ -219,9 +219,11 @@ end
 % =====================================================================
 function R = fine(R, ott, motivo)
 R.ottimo = ott; R.motivo = motivo;
-ro_stile('risultato', '\n>>>>> RISPOSTA: %s <<<<<\n', ott);
+ro_stile('voce', 'Risposta');
+ro_stile('risultato', '%s\n', ott);
 ro_stile('risultato', '%s\n', motivo);
-ro_risultati('riga', 'RISPOSTA: %s - %s', ott, motivo);
+ro_risultati('voce', 'Risposta');
+ro_risultati('riga', '%s - %s', ott, motivo);
 end
 
 function C = candidati(Ai, g, H, n)

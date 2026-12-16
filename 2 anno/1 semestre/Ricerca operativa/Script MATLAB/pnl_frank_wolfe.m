@@ -23,10 +23,15 @@ n = numel(vars); m = size(A, 1);
 gf = jacobian(f, vars).';
 t = sym('t');
 
-ro_stile('titolo', '\n================ FRANK-WOLFE (%s) ================\n', upper(opz.obiettivo));
-fprintf('f(x) = %s, grad f = %s\n', ro_sym2str(f), ro_sym2str(gf.'));
+ro_stile('titolo', 'Frank-Wolfe (%s)', upper(opz.obiettivo));
+if ~ro_x0_ammissibile(A, b, x, 'Frank-Wolfe')
+    R = struct('x', x, 'ammissibile', false);
+    return
+end
+if ~ro_risultati('compito'), fprintf('f(x) = %s\n', ro_sym2str(f)); end
+fprintf('grad f = %s\n', ro_sym2str(gf.'));
 [V, att] = vertici(A, b, n, m);
-fprintf('Vertici di P:\n');
+ro_stile('voce', 'Vertici di P');
 for k = 1:size(V, 1)
     fprintf('   %s  (vincoli attivi %s)\n', ro_sym2str(V(k, :)), att{k});
 end
@@ -36,7 +41,8 @@ righe = {};
 for it = 1:npassi
     fx = simplify(subs(f, vars, x.'));
     g = simplify(subs(gf, vars, x.'));
-    ro_stile('passo', '\n--- Passo %d: x = %s, f(x) = %s, grad f(x) = %s ---\n', it, ro_sym2str(x.'), ro_sym2str(fx), ro_sym2str(g.'));
+    ro_stile('passo', 'Passo %d: x = %s', it, ro_sym2str(x.'));
+    fprintf('f(x) = %s, grad f(x) = %s\n', ro_sym2str(fx), ro_sym2str(g.'));
     lin = simplify(sum(g .* vars.'));
     fprintf('Linearizzato: %s %s su P (vertici)\n', ternario(mx, 'max', 'min'), ro_sym2str(lin));
     if ~isempty(illim)
@@ -64,7 +70,7 @@ for it = 1:npassi
     gd = simplify(sum(g .* d));
     fprintf('d = y - x = %s, grad f(x) . d = %s\n', ro_sym2str(d.'), ro_sym2str(gd));
     if (~mx && double(gd) >= -1e-12) || (mx && double(gd) <= 1e-12)
-        ro_stile('risultato', 'grad f(x) . d %s 0: x ottimo per il linearizzato, quindi LKKT. STOP.\n', ternario(mx, '<=', '>='));
+        ro_stile('risultato', 'grad f(x) . d %s 0: x LKKT. STOP.\n', ternario(mx, '<=', '>='));
         righe(end+1, :) = {ro_sym2str(x.'), ro_sym2str(lin), ro_sym2str(y.'), ro_sym2str(d.'), '-', 'STOP'}; %#ok<AGROW>
         break
     end
@@ -77,9 +83,7 @@ for it = 1:npassi
     righe(end+1, :) = {ro_sym2str(x.'), ro_sym2str(lin), ro_sym2str(y.'), ro_sym2str(d.'), ro_sym2str(ts), ro_sym2str(xn.')}; %#ok<AGROW>
     x = xn;
 end
-ro_stile('titolo', '\n=== Tabella (come nel compito) ===\n');
-ro_tab({'Punto', 'F.o. problema linearizzato', 'Sol. ottima linearizzato', 'Direzione', 'Passo', 'Nuovo punto'}, righe);
-ro_risultati('tab', {'Punto', 'F.o. problema linearizzato', 'Sol. ottima linearizzato', 'Direzione', 'Passo', 'Nuovo punto'}, righe);
+ro_tabella('Frank-Wolfe', {'Punto', 'F.o. problema linearizzato', 'Sol. ottima linearizzato', 'Direzione', 'Passo', 'Nuovo punto'}, righe);
 R = struct('x', x);
 end
 

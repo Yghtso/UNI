@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<title>Prova in itinere del 21/11/2026</title>
+<style>
+  body { 
+    font: 16px Arial, sans-serif; 
+    margin: 30px; 
+  }
+  main { 
+    display: flex; 
+    gap: 8px; 
+    justify-content: center; 
+  }
+  section { 
+    padding: 3rem; 
+    width: 50%; 
+    max-width: 600px; 
+    min-height: 600px;
+  }
+  #sx{background-color: beige;}
+  #dx {background-color: darksalmon;}
+  form { 
+    max-width: 340px; 
+    margin: 0 auto; 
+    padding: 24px; 
+    background: white; 
+    border-radius: 10px; 
+  }
+  label { 
+    display: block; 
+    margin-bottom: 20px;
+    font-weight: bold;
+  }
+  input, select, button { 
+    font: inherit; 
+    padding: 10px;
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid #777;
+    border-radius: 5px;
+  }
+  button:disabled {opacity: 0.5;}
+  input, select { 
+    display: block; 
+    margin-top: 8px; 
+    background: white; 
+  }
+  button { 
+    background: #244d80; 
+    color: white; 
+    border: 0; 
+  }
+  canvas {
+    display: block;
+    margin: 0 auto;
+    border: 1px solid black;
+    background: white;
+  }
+  canvas[hidden] {display: none;}
+  table { 
+    border-collapse: collapse; 
+    margin: 0 auto;
+  }
+  th, td { 
+    border: 1px solid black; 
+    padding: 8px; 
+    width: 12rem;
+  }
+  th {background-color: aquamarine;}
+  td {
+    background-color: lightcyan; 
+    text-align: center;
+  }
+  h1 {
+    background-color: lavender; 
+    padding: 1rem;
+    width: fit-content;
+    margin: 2rem auto;
+    border-radius: 5px;
+  }
+  h2, h1 {text-align: center;}
+</style>
+<h1>Astronave e asteroidi</h1>
+<main>
+  <section id="sx">
+    <form id="form">
+      <label>Nome <input id="nome" required pattern="^(?=.*[a-z])(?=.*[0-9])[A-Z][A-Za-z0-9]{5,11}$" placeholder="Mario7" title="Da 6 a 12 lettere o cifre, iniziale maiuscola, almeno una minuscola e una cifra."></label>
+      <label>Difficoltà <select id="livello">
+        <option value="1">Facile</option>
+        <option value="2">Normale</option>
+        <option value="3">Difficile</option>
+      </select></label>
+      <button disabled>Inizia gioco</button>
+    </form>
+    <canvas id="canvas" width="500" height="500" hidden></canvas>
+  </section>
+  <section id="dx">
+    <h2>Classifica</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">Nome</th><th scope="col">Punteggio</th></tr></thead>
+      <tbody id="classifica"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+'use strict';
+const DIM_ASTRONAVE = { larghezza: 40, altezza: 60 };
+const DIM_ASTEROIDE = 20;
+const VELOCITA_ASTRONAVE = 120;
+const VELOCITA_ASTEROIDE = 80;
+const DISTANZA_BORDO = 10;
+const COLORE_ASTRONAVE = 'blue';
+const COLORE_ASTEROIDE = 'red';
+// Rappresenta un rettangolo con posizione, dimensione e colore. 
+// Fornisce metodi per disegnarsi su un contesto canvas e per verificare 
+// la sovrapposizione con un altro rettangolo.
+class Rettangolo {
+  constructor(x, y, larghezza, altezza, colore) {
+    this.x = x;
+    this.y = y;
+    this.larghezza = larghezza;
+    this.altezza = altezza;
+    this.colore = colore;
+  }
+  // Disegna il rettangolo sul contesto canvas ctx.
+  disegna(ctx) {
+    ctx.fillStyle = this.colore;
+    ctx.fillRect(this.x, this.y, this.larghezza, this.altezza);
+  }
+  // Restituisce true se questo rettangolo si sovrappone a un altro rettangolo.
+  sovrapposto(altro) {
+    return this.x < altro.x + altro.larghezza &&
+           this.x + this.larghezza > altro.x &&
+           this.y < altro.y + altro.altezza &&
+           this.y + this.altezza > altro.y;
+  }
+}
+// Rappresenta l'astronave del giocatore. Estende la classe Rettangolo.
+class Astronave extends Rettangolo {
+  constructor(canvas) {
+    const { larghezza, altezza } = DIM_ASTRONAVE;
+    super((canvas.width - larghezza) / 2, canvas.height - altezza - DISTANZA_BORDO, larghezza, altezza, COLORE_ASTRONAVE);
+  }
+  muovi(tasti, larghezzaArea, dt) {
+    this.x += VELOCITA_ASTRONAVE * dt *((tasti.d ? 1 : 0) - (tasti.a ? 1 : 0));
+    this.x = Math.max(0, Math.min(larghezzaArea - this.larghezza, this.x));
+  }
+}
+// Rappresenta un asteroide. Estende la classe Rettangolo.
+class Asteroide extends Rettangolo {
+  constructor(larghezzaArea) {
+    super(Math.random() * (larghezzaArea - DIM_ASTEROIDE), -DIM_ASTEROIDE, DIM_ASTEROIDE, DIM_ASTEROIDE, COLORE_ASTEROIDE);
+  }
+  aggiorna(dt) {
+    this.y += VELOCITA_ASTEROIDE * dt;
+  }
+}
+// Rappresenta la classifica dei giocatori. 
+// Mantiene un array di risultati e aggiorna la tabella HTML.
+class Classifica {
+  constructor(tabella) {
+    this.tabella = tabella;
+    this.risultati = [];
+  }
+  // Restituisce true se la classifica contiene un risultato con il nome specificato.
+  contiene(nome) {return this.risultati.some(r => r.nome === nome);}
+  // Aggiunge un nuovo risultato alla classifica, ordinando per punteggio 
+  // decrescente e mantenendo solo i primi 10.
+  aggiungi(nome, punti) {
+    this.risultati.push({ nome, punti });
+    this.risultati.sort((a, b) => b.punti - a.punti);
+    this.risultati = this.risultati.slice(0, 10);
+    this.tabella.replaceChildren();
+    this.risultati.forEach(r => {
+      const riga = this.tabella.insertRow();
+      riga.insertCell().textContent = r.nome;
+      riga.insertCell().textContent = `${r.punti} s`;
+    });
+  }
+}
+// Rappresenta il gioco. Gestisce l'interazione con l'utente, il ciclo di gioco e 
+// la logica di aggiornamento.
+class Gioco {
+  constructor() {
+    this.form = document.getElementById('form');
+    this.nome = document.getElementById('nome');
+    this.bottone = this.form.querySelector('button');
+    this.livello = document.getElementById('livello');
+    this.canvas = document.getElementById('canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.classifica = new Classifica(document.getElementById('classifica'));
+    this.tasti = {};
+    document.onkeydown = e => this.tasti[e.key.toLowerCase()] = true;
+    document.onkeyup = e => this.tasti[e.key.toLowerCase()] = false;
+    this.nome.oninput = () => this.validaNome();
+    this.form.onsubmit = e => {
+      e.preventDefault();
+      this.avvia();
+    };
+  }
+  validaNome() {
+    const duplicato = this.classifica.contiene(this.nome.value);
+    this.nome.setCustomValidity(duplicato ? 'Nome già presente in classifica.' : '');
+    this.bottone.disabled = !this.form.checkValidity();
+    if (duplicato) this.nome.reportValidity();
+  }
+  avvia() {
+    this.validaNome();
+    this.nave = new Astronave(this.canvas);
+    this.asteroidi = [];
+    this.tasti = {};
+    this.tempo = 0;
+    this.prossimaGenerazione = 0;
+    this.precedente = null;
+    this.form.hidden = true;
+    this.canvas.hidden = false;
+    requestAnimationFrame(t => this.aggiorna(t));
+  }
+  termina(punti) {
+    this.classifica.aggiungi(this.nome.value, punti);
+    this.canvas.hidden = true;
+    this.form.hidden = false;
+    this.form.reset();
+    this.nome.setCustomValidity('');
+    this.bottone.disabled = true;
+  }
+  aggiorna(timestamp) {
+    const trascorso = this.precedente === null ? 0 : timestamp - this.precedente;
+    this.precedente = timestamp;
+    this.tempo += trascorso;
+    const dt = trascorso / 1000;
+    const punti = Math.floor(this.tempo / 1000);
+    this.nave.muovi(this.tasti, this.canvas.width, dt);
+    if (this.tempo >= this.prossimaGenerazione) {
+      for (let i = 0; i < Number(this.livello.value); i++)
+        this.asteroidi.push(new Asteroide(this.canvas.width));
+      this.prossimaGenerazione += 1000;
+    }
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.nave.disegna(this.ctx);
+    this.ctx.fillStyle = 'black';
+    this.ctx.font = 'bold 24px Arial';
+    this.ctx.fillText(`Punteggio: ${punti}`, 10, 32);
+    for (const a of this.asteroidi) {
+      a.aggiorna(dt);
+      a.disegna(this.ctx);
+      if (a.sovrapposto(this.nave)) {
+        this.termina(punti);
+        return;
+      }
+    }
+    // Rimuove gli asteroidi che sono usciti dall'area di gioco.
+    this.asteroidi = this.asteroidi.filter(a => a.y < this.canvas.height);
+    requestAnimationFrame(t => this.aggiorna(t));
+  }
+}
+new Gioco();
+</script>
+</html>

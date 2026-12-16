@@ -48,7 +48,7 @@ if ~opz.maxflow
     c = c(ord); u = u(ord);
 end
 if strcmpi(opz.obiettivo, 'max')
-    stampa(opz, '\nProblema di MASSIMO: max c''x = -min (-c)''x. Lavoro con i costi -c.\n');
+    stampa(opz, '\nProblema di MASSIMO: uso i costi -c.\n');
     c = -c;
 end
 
@@ -56,8 +56,8 @@ st = zeros(m, 1);                      % 0 = L, 1 = T, 2 = U
 for k = 1:size(T, 1), st(idx(archi, T(k, :))) = 1; end
 for k = 1:size(U, 1), st(idx(archi, U(k, :))) = 2; end
 
-if ~opz.silenzioso
-    ro_stile('titolo', '\n================ SIMPLESSO SU RETI ================\n');
+if ~opz.silenzioso && ~(ro_risultati('compito') && ~opz.maxflow)   % in ro_compito i dati sono gia' nella sezione DATI
+    ro_stile('titolo', 'Simplesso su reti');
     stampa_dati(archi, c, u, b, opz);
 end
 
@@ -76,10 +76,10 @@ while true
     x = flusso_base(archi, u, b, st, n, opz);
     amm = all(x >= -1e-9) && all(x <= u + 1e-9);
     if ~amm
-        stampa(opz, '\nIl flusso di base NON e'' ammissibile: ');
+        stampa(opz, '\nFlusso di base NON ammissibile: ');
         cattivi = find(x < -1e-9 | x > u + 1e-9)';
         for k = cattivi
-            stampa(opz, '%s = %s (capacita'' %s)  ', nx(archi, k), ro_num(x(k), opz.bigM), ro_num(u(k), opz.bigM));
+            stampa(opz, '%s = %s (u = %s)  ', nx(archi, k), ro_num(x(k), opz.bigM), ro_num(u(k), opz.bigM));
         end
         stampa(opz, '\n');
         [pi_, ~] = potenziali(archi, c, st, n, opz);
@@ -122,18 +122,15 @@ while true
         end
         stampa(opz, '\n');
         if ~opz.silenzioso
-            ro_stile('passo', 'Risposte (tabella del compito):\n');
             tabR = {['x = ', vec(x, opz)], insieme(archi, st == 1), insieme(archi, st == 2), 'SI', sino(degx), ott; ...
                  ['pi = ', vecp(pi_)], insieme(archi, st == 1), insieme(archi, st == 2), sino(isempty(viol)), sino(degpi), ott};
-            ro_tab({'Vettore', 'Archi di T', 'Archi di U', 'Ammissibile', 'Degenere', 'Ottimo'}, tabR);
-            ro_risultati('riga', 'Base data:');
-            ro_risultati('tab', {'Vettore', 'Archi di T', 'Archi di U', 'Ammissibile', 'Degenere', 'Ottimo'}, tabR);
+            ro_tabella('Base data', {'Vettore', 'Archi di T', 'Archi di U', 'Ammissibile', 'Degenere', 'Ottimo'}, tabR);
             spiega_ottimo(degx, viol, opz);
         end
     end
 
     if isempty(viol)
-        stampa_s(opz, 'risultato', '\n>>> Bellman soddisfatta su tutti gli archi: il flusso e'' OTTIMO (costo %s).\n', ro_num(costo, opz.bigM));
+        stampa_s(opz, 'risultato', '\nBellman soddisfatta ovunque: OTTIMO (costo %s)\n', ro_num(costo, opz.bigM));
         ottimo = true;
         passi(end+1) = passo; %#ok<AGROW>
         if opz.unicita && ~opz.silenzioso
@@ -146,7 +143,7 @@ while true
         break
     end
     if p >= 100
-        stampa_s(opz, 'avviso', '\nInterrotto dopo 100 passi (limite di sicurezza contro i cicli).\n');
+        stampa_s(opz, 'avviso', '\nInterrotto dopo 100 passi.\n');
         passi(end+1) = passo; %#ok<AGROW>
         break
     end
@@ -164,7 +161,6 @@ end
 
 % ---------- tabella dei passi ----------
 if ~opz.silenzioso && numel(passi) > 1 || (~opz.silenzioso && ~strcmp(passi(1).k, '-'))
-    ro_stile('titolo', '\n=== Tabella dei passi (come nel compito) ===\n');
     np = numel(passi);
     nomi = {'Archi di T', 'Archi di U', 'x', 'costo di x', 'pi', 'flusso degenere?', ...
         'potenziale degenere?', 'k (arco entrante)', 'theta+ (archi concordi)', ...
@@ -179,8 +175,7 @@ if ~opz.silenzioso && numel(passi) > 1 || (~opz.silenzioso && ~strcmp(passi(1).k
                 righe{r, q + 1} = passi(q).(campi{r});
             end
         end
-        ro_tab(intest, righe);
-        ro_risultati('riga', 'Passi:'); ro_risultati('tab', intest, righe);
+        ro_tabella('Passi', intest, righe);
     else
         intest = [{''}, nomi];
         righe = cell(np, numel(nomi) + 1);
@@ -190,11 +185,7 @@ if ~opz.silenzioso && numel(passi) > 1 || (~opz.silenzioso && ~strcmp(passi(1).k
                 righe{q, r + 1} = passi(q).(campi{r});
             end
         end
-        ro_tab(intest, righe);
-        ro_risultati('riga', 'Passi:'); ro_risultati('tab', intest, righe);
-    end
-    if opz.maxflow
-        fprintf('(flusso massimo: costo = -v, cioe'' v = -costo)\n');
+        ro_tabella('Passi', intest, righe);
     end
 end
 
@@ -212,7 +203,7 @@ R = struct('x', x, 'pi', pi_, 'T', archi(st == 1, :), 'U', archi(st == 2, :), ..
     'costo', c' * x, 'ottimo', ottimo, 'ammissibile', true, 'passi', passi);
 if strcmpi(opz.obiettivo, 'max')
     R.costo = -R.costo;
-    stampa(opz, '\n(Problema di massimo: valore della funzione obiettivo = %s)\n', ro_num(R.costo));
+    stampa(opz, '\nValore (max) = %s\n', ro_num(R.costo));
 end
 end
 
@@ -338,7 +329,8 @@ m = size(archi, 1);
 x = zeros(m, 1);
 x(st == 2) = u(st == 2);
 noto = st ~= 1;               % flussi gia' noti: L (0) e U (u)
-stampa(opz, '\nFlusso di base (visita per foglie): x_L = 0');
+stampa_s(opz, 'voce', 'Flusso di base (visita per foglie)');
+stampa(opz, 'x_L = 0');
 if any(st == 2)
     stampa(opz, ', x_U = u_U (');
     ks = find(st == 2)';
@@ -420,7 +412,7 @@ while ~isempty(coda)
     end
 end
 if ~opz.silenzioso
-    ro_stile('passo', '\nPotenziali (visita anticipata, pi%d = 0):\n', r);
+    ro_stile('passo', 'Potenziali (pi%d = 0)', r);
     ro_tab({'Arco di T', 'verso di percorrenza', 'Potenziale'}, righe);
     fprintf('pi = %s\n', ['(', strjoin(arrayfun(@(t) ro_num(t), pi_', 'UniformOutput', false), ', '), ')']);
 end
@@ -463,7 +455,7 @@ for k = 1:m
     righe(end+1, :) = {arco(archi, k), ins, sprintf('%s + %s - %s = %s', ro_num(c(k)), pn(pi_(i)), pn(pi_(j)), ro_num(cp)), esito}; %#ok<AGROW>
 end
 if ~opz.silenzioso
-    ro_stile('passo', '\nBellman (c^pi >= 0 su L, <= 0 su U):\n');
+    ro_stile('voce', 'Bellman');
     ro_tab({'Arco', 'Insieme', 'c^pi_ij', 'Bellman'}, righe);
     if degpi
         fprintf('Potenziale DEGENERE (c^pi = 0 fuori da T).\n');
@@ -484,7 +476,7 @@ if isempty(viol)
 elseif ~degx
     ro_stile('risultato', 'Flusso non degenere e Bellman violata: NON ottimo.\n');
 else
-    fprintf('Flusso degenere: Bellman violata non basta, "Ottimo" viene dal confronto con il costo ottimo.\n');
+    fprintf('Flusso degenere: "Ottimo" dal confronto con il costo ottimo.\n');
 end
 end
 
@@ -580,18 +572,18 @@ stampa(opz, 'theta- = min{x su C-} = min{%s} = %s\n', sm, ro_num(tm, opz.bigM));
 th = min(tp, tm);
 stampa(opz, 'theta = min{theta+, theta-} = %s\n', ro_num(th, opz.bigM));
 if isinf(th)
-    stampa(opz, 'theta = +Inf: il problema e'' ILLIMITATO inferiormente (ciclo di costo negativo senza capacita'').\n');
+    stampa(opz, 'theta = +Inf: problema ILLIMITATO.\n');
     info = [];
     return
 end
 if th == 0
-    stampa(opz, 'theta = 0: passo DEGENERE (il flusso non cambia, cambia solo la base).\n');
+    stampa(opz, 'theta = 0: passo DEGENERE.\n');
 end
 bloccati = [Cp(abs(u(Cp) - x(Cp) - th) < 1e-9), Cm(abs(x(Cm) - th) < 1e-9)];
 bloccati = sort(unique(bloccati));
 h = bloccati(1);
 if numel(bloccati) > 1
-    stampa(opz, 'Si bloccano insieme %s: esce il primo (ordine lessicografico).\n', strjoin(arrayfun(@(t) arco(archi, t), bloccati, 'UniformOutput', false), ', '));
+    stampa(opz, 'Bloccati insieme %s: esce il primo.\n', strjoin(arrayfun(@(t) arco(archi, t), bloccati, 'UniformOutput', false), ', '));
 end
 saturo = any(Cp == h);
 % aggiornamento flusso
@@ -600,10 +592,10 @@ xn(Cp) = xn(Cp) + th;
 xn(Cm) = xn(Cm) - th;
 if h == k
     if st(k) == 0
-        stampa(opz, 'Esce h = k = %s: passa direttamente da L a U (si satura), T non cambia.\n', arco(archi, k));
+        stampa(opz, 'Esce h = k = %s: da L a U, T invariato\n', arco(archi, k));
         st(k) = 2;
     else
-        stampa(opz, 'Esce h = k = %s: passa direttamente da U a L (si svuota), T non cambia.\n', arco(archi, k));
+        stampa(opz, 'Esce h = k = %s: da U a L, T invariato\n', arco(archi, k));
         st(k) = 0;
     end
 else
@@ -640,7 +632,7 @@ end
 
 % ---------------------------------------------------------------------
 function st2 = correggi_base(archi, u, b, st, n, opz)
-stampa(opz, '\nProvo a rendere ammissibile la base spostando UN arco fuori da T tra L e U:\n');
+stampa_s(opz, 'voce', 'Correzione della base (un arco tra L e U)');
 righe = {};
 buoni = [];
 for k = find(st ~= 1)'
@@ -662,26 +654,26 @@ if ~opz.silenzioso
     ro_tab({'Arco', 'Spostamento', 'Esito'}, righe);
 end
 if isempty(buoni)
-    stampa(opz, 'Nessuno spostamento singolo rende ammissibile la base.\n');
+    stampa(opz, 'Nessuna correzione con un solo arco.\n');
     st2 = [];
 else
     k = buoni(1);
     st2 = st;
     if st(k) == 2, st2(k) = 0; else, st2(k) = 2; end
     if numel(buoni) == 1
-        stampa(opz, 'Unica correzione possibile: sposto %s. Proseguo da questa base.\n', arco(archi, k));
+        stampa(opz, 'Correzione: sposto %s.\n', arco(archi, k));
     else
-        stampa(opz, 'Correzioni possibili: %s. Proseguo con la prima.\n', strjoin(arrayfun(@(t) arco(archi, t), buoni, 'UniformOutput', false), ', '));
+        stampa(opz, 'Correzioni possibili: %s. Uso la prima.\n', strjoin(arrayfun(@(t) arco(archi, t), buoni, 'UniformOutput', false), ', '));
     end
 end
 end
 
 % ---------------------------------------------------------------------
 function unicita(archi, c, u, st, x, cpi, n, opz)
-ro_stile('passo', '\nIl flusso ottimo e'' unico?\n');
+ro_stile('voce', 'Unicita'' del flusso ottimo');
 zeri = find(st ~= 1 & abs(cpi) < 1e-9)';
 if isempty(zeri)
-    ro_stile('risultato', 'Nessun arco fuori da T ha c^pi = 0 (potenziale ottimo non degenere): il flusso ottimo e'' UNICO.\n');
+    ro_stile('risultato', 'Nessun c^pi = 0 fuori da T: flusso ottimo UNICO.\n');
     return
 end
 trovato = false;
@@ -693,14 +685,13 @@ for k = zeri
         strjoin(arrayfun(@(t) sprintf('%d', t), nodi, 'UniformOutput', false), ' -> '), ro_num(th, opz.bigM));
     if th > 0 && ~isinf(th)
         x2 = x; x2(Cp) = x2(Cp) + th; x2(Cm) = x2(Cm) - th;
-        fprintf(' > 0\n  -> altro flusso OTTIMO (stesso costo %s): x'' = %s\n', ro_num(c' * x2, opz.bigM), vec(x2, opz));
-        fprintf('  (e ogni combinazione convessa di x e x'' e'' ottima)\n');
+        fprintf(' > 0 -> altro flusso OTTIMO (costo %s): x'' = %s\n', ro_num(c' * x2, opz.bigM), vec(x2, opz));
         trovato = true;
     else
-        fprintf(' (passo degenere, non cambia il flusso)\n');
+        fprintf(' (passo degenere)\n');
     end
 end
 if ~trovato
-    ro_stile('risultato', 'Gli archi con c^pi = 0 danno solo passi degeneri: da questa base non si trova un altro flusso ottimo.\n');
+    ro_stile('risultato', 'Solo passi degeneri: nessun altro flusso ottimo da questa base.\n');
 end
 end

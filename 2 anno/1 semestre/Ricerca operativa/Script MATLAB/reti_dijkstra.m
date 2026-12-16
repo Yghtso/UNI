@@ -18,9 +18,9 @@ c = c(:);
 c = c(ord);
 m = size(archi, 1);
 n = max(archi(:));
-ro_stile('titolo', '\n================ DIJKSTRA (radice %d) ================\n', radice);
+if ~ro_risultati('compito'), ro_stile('titolo', 'Dijkstra, radice %d', radice); end
 if any(c < 0)
-    ro_stile('avviso', 'ATTENZIONE: ci sono costi negativi, Dijkstra NON e'' garantito corretto.\n');
+    ro_stile('avviso', 'ATTENZIONE: costi negativi, Dijkstra non garantito.\n');
 end
 pi_ = inf(n, 1); p = -ones(n, 1);
 pi_(radice) = 0; p(radice) = 0;
@@ -39,7 +39,7 @@ while ~isempty(Q)
     visitati(end+1) = i; %#ok<AGROW>
     righe_it = {};
     if numel(pari) > 1
-        righe_it{end+1} = sprintf('parita'' tra i nodi %s (pi = %s): estraggo %d (indice minimo)', ...
+        righe_it{end+1} = sprintf('parita'' tra %s (pi = %s): estraggo %d (indice minimo)', ...
             strjoin(arrayfun(@(t) sprintf('%d', t), pari, 'UniformOutput', false), ', '), ro_num(pi_(i)), i); %#ok<AGROW>
     end
     for k = find(archi(:, 1) == i)'
@@ -81,7 +81,7 @@ end
 
 fprintf('Inizio: pi%d = 0, p%d = 0; altri pi = +Inf, p = -1; Q = {%d}\n', radice, radice, radice);
 for t = 1:numel(log)
-    fprintf('iter %d (estraggo %s):\n', t, col{t}{1});
+    ro_stile('passo', 'iter %d: estraggo %s', t, col{t}{1});
     for r = 1:numel(log{t})
         fprintf('   %s\n', log{t}{r});
     end
@@ -108,9 +108,7 @@ for t = 1:numel(col)
 end
 righe = righe(1:nr + 1, :);
 intest = [{''}, arrayfun(@(t) sprintf('iter %d', t), 1:numel(col), 'UniformOutput', false)];
-ro_stile('titolo', '\nTabella:\n');
-ro_tab(intest, righe);
-ro_risultati('riga', 'Tabella di Dijkstra:'); ro_risultati('tab', intest, righe);
+ro_tabella('Tabella di Dijkstra', intest, righe);
 
 % albero e flusso
 raggiunti = find(~isinf(pi_))';
@@ -120,21 +118,22 @@ for v = raggiunti
     Tk(end+1) = find(archi(:, 1) == p(v) & archi(:, 2) == v); %#ok<AGROW>
 end
 Tk = sort(Tk);
-ro_stile('risultato', '\nAlbero dei cammini minimi: T = %s\n', strjoin(arrayfun(@(k) sprintf('(%d,%d)', archi(k, 1), archi(k, 2)), Tk, 'UniformOutput', false), ' '));
+ro_stile('voce', 'Albero dei cammini minimi');
+ro_stile('risultato', 'T = %s\n', strjoin(arrayfun(@(k) sprintf('(%d,%d)', archi(k, 1), archi(k, 2)), Tk, 'UniformOutput', false), ' '));
 fprintf('pi = (%s)\n', strjoin(arrayfun(@(t) ro_num(t), pi_', 'UniformOutput', false), ', '));
 fprintf('p  = (%s)\n', strjoin(arrayfun(@(t) sprintf('%d', t), p', 'UniformOutput', false), ', '));
 nonr = setdiff(1:n, raggiunti);
 if ~isempty(nonr)
-    fprintf('Nodi NON raggiungibili da %d: %s (pi = +Inf)\n', radice, strjoin(arrayfun(@(t) sprintf('%d', t), nonr, 'UniformOutput', false), ', '));
+    fprintf('Nodi NON raggiungibili da %d: %s\n', radice, strjoin(arrayfun(@(t) sprintf('%d', t), nonr, 'UniformOutput', false), ', '));
 end
-fprintf('Cammini:\n');
+ro_stile('voce', 'Cammini');
 for v = raggiunti
     if v == radice, continue; end
     cam = v; w = v;
     while w ~= radice
         w = p(w); cam = [w, cam]; %#ok<AGROW>
     end
-    fprintf('   %d: %s  (costo %s)\n', v, strjoin(arrayfun(@(t) sprintf('%d', t), cam, 'UniformOutput', false), '-'), ro_num(pi_(v)));
+    fprintf('%d: %s  costo %s\n', v, strjoin(arrayfun(@(t) sprintf('%d', t), cam, 'UniformOutput', false), '-'), ro_num(pi_(v)));
 end
 
 % flusso: ogni nodo raggiunto (non radice) riceve 1 unita'
@@ -149,13 +148,12 @@ for v = raggiunti
     end
 end
 nr_ = numel(raggiunti) - 1;
-fprintf('\nFlusso (b%d = -%d, b_i = 1): x_ij = nodi del sottoalbero di j\n', radice, nr_);
+ro_stile('voce', 'Flusso (b%d = -%d, b_i = 1, x_ij = nodi sotto j)', radice, nr_);
 fprintf('x = (%s)\n', strjoin(arrayfun(@(t) ro_num(t), x', 'UniformOutput', false), ', '));
-fprintf('ordine archi: %s\n', strjoin(arrayfun(@(k) sprintf('(%d,%d)', archi(k, 1), archi(k, 2)), 1:m, 'UniformOutput', false), ' '));
 fprintf('c''x = %s = somma dei pi = %s\n', ro_num(c' * x), ro_num(sum(pi_(raggiunti))));
 
 % Bellman e unicita'
-ro_stile('passo', '\nControllo Bellman fuori dall''albero (c^pi >= 0):\n');
+ro_stile('voce', 'Bellman fuori dall''albero');
 righe = {};
 zeri = [];
 for k = 1:m
@@ -183,7 +181,7 @@ else
         i = archi(k, 1); j = archi(k, 2);
         k_old = find(archi(:, 1) == p(j) & archi(:, 2) == j);
         T2 = sort([Tk(Tk ~= k_old), k]);
-        fprintf('   (%d,%d) -> (%d,%d) (via %d costa ancora %s): T'' = %s\n', ...
+        fprintf('(%d,%d) -> (%d,%d), via %d costo %s: T'' = %s\n', ...
             p(j), j, i, j, i, ro_num(pi_(j)), strjoin(arrayfun(@(t) sprintf('(%d,%d)', archi(t, 1), archi(t, 2)), T2, 'UniformOutput', false), ' '));
         ro_risultati('riga', 'Albero alternativo: T'' = %s', strjoin(arrayfun(@(t) sprintf('(%d,%d)', archi(t, 1), archi(t, 2)), T2, 'UniformOutput', false), ' '));
     end
@@ -196,8 +194,7 @@ nod = {'nodo'; 'pi'; 'p'};
 for v = 1:n
     nod(:, end+1) = {sprintf('%d', v); ro_num(pi_(v)); sprintf('%d', p(v))}; %#ok<AGROW>
 end
-ro_tab(nod(1, :), nod(2:end, :), 'risultato');
-ro_risultati('tab', nod(1, :), nod(2:end, :));
+ro_tabella('Potenziali e predecessori', nod(1, :), nod(2:end, :));
 R = struct('pi', pi_, 'p', p, 'T', archi(Tk, :), 'x', x, 'costo', c' * x, 'unico', isempty(zeri));
 end
 

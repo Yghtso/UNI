@@ -30,18 +30,20 @@ n = numel(vars); m = size(A, 1);
 gf = jacobian(f, vars).';
 t = sym('t');
 
-ro_stile('titolo', '\n================ GRADIENTE PROIETTATO (%s) ================\n', upper(opz.obiettivo));
-fprintf('f(x) = %s, grad f = %s\n', ro_sym2str(f), ro_sym2str(gf.'));
-stampa_vincoli(A, b);
-if mx
-    fprintf('MAX: d = H grad f; stop se lambda <= 0, altrimenti tolgo la riga con lambda > 0 piu'' grande.\n');
-else
-    fprintf('MIN: d = -H grad f; stop se lambda >= 0, altrimenti tolgo la riga con lambda < 0 piu'' negativo.\n');
+ro_stile('titolo', 'Gradiente proiettato (%s)', upper(opz.obiettivo));
+if ~ro_x0_ammissibile(A, b, x, 'il gradiente proiettato')
+    R = struct('x', x, 'stop', true, 'ammissibile', false);
+    return
 end
+if ~ro_risultati('compito')       % in ro_compito f e vincoli sono nella sezione DATI
+    fprintf('f(x) = %s\n', ro_sym2str(f));
+    stampa_vincoli(A, b);
+end
+fprintf('grad f = %s\n', ro_sym2str(gf.'));
 
 righe = {};
 for it = 1:npassi
-    ro_stile('passo', '\n--- Passo %d: x = %s ---\n', it, ro_sym2str(x.'));
+    ro_stile('passo', 'Passo %d: x = %s', it, ro_sym2str(x.'));
     Ax = ro_mul(A, x);
     if any(double(Ax - b) > 1e-9)
         ro_stile('avviso', 'ATTENZIONE: x NON appartiene a P (A x <= b violato in %s).\n', strjoin(arrayfun(@(i) sprintf('%d', i), find(double(Ax - b) > 1e-9)', 'UniformOutput', false), ', '));
@@ -58,7 +60,7 @@ for it = 1:npassi
     end
     % righe indipendenti
     if ~isempty(I) && rank(double(A(I, :))) < numel(I)
-        fprintf('Righe attive dipendenti: tengo solo quelle indipendenti.\n');
+        fprintf('Righe attive dipendenti: tengo quelle indipendenti.\n');
         J = [];
         for i = I
             if rank(double(A([J, i], :))) == numel(J) + 1, J = [J, i]; end %#ok<AGROW>
@@ -89,7 +91,7 @@ for it = 1:npassi
             break
         end
         if isempty(I)
-            ro_stile('risultato', 'd = 0, M vuota: grad f(x) = 0 (stazionario). STOP.\n');
+            ro_stile('risultato', 'd = 0, M vuota: grad f(x) = 0. STOP.\n');
             righe(end+1, :) = {ro_sym2str(x.'), Mstr, Hstr, '(0, 0)', '-', '-', 'STOP'}; %#ok<AGROW>
             R = struct('x', x, 'stop', true);
             stampa_tab(righe);
@@ -149,9 +151,7 @@ R = struct('x', x, 'stop', false);
 end
 
 function stampa_tab(righe)
-ro_stile('titolo', '\n=== Tabella (come nel compito) ===\n');
-ro_tab({'Punto', 'Matrice M', 'Matrice H', 'Direzione', 'Max spostamento', 'Passo', 'Nuovo punto'}, righe);
-ro_risultati('tab', {'Punto', 'Matrice M', 'Matrice H', 'Direzione', 'Max spostamento', 'Passo', 'Nuovo punto'}, righe);
+ro_tabella('Gradiente proiettato', {'Punto', 'Matrice M', 'Matrice H', 'Direzione', 'Max spostamento', 'Passo', 'Nuovo punto'}, righe);
 end
 
 function stampa_vincoli(A, b)

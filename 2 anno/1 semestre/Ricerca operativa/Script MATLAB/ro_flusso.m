@@ -19,15 +19,14 @@ elseif ~isempty(stato)
     nomi = {'L', 'T', 'U'};
     righe(end+1, :) = [{'insieme'}, arrayfun(@(k) nomi{stato(k) + 1}, 1:m, 'UniformOutput', false)];
 end
-ro_stile('risultato', '\n>>>>> %s <<<<<\n', upper(titolo));
+if strncmpi(titolo, 'SOLUZIONE', 9)
+    ro_tabella(regexprep(titolo, '^SOLUZIONE:\s*', 'Soluzione: '), intest, righe, piede);
+    return
+end
+ro_stile('voce', '%s', titolo);
 ro_tab(intest, righe, 'risultato');
 for i = 1:numel(piede)
     ro_stile('risultato', '%s\n', piede{i});
-end
-if strncmpi(titolo, 'SOLUZIONE', 9)
-    ro_risultati('riga', '%s', regexprep(titolo, '^SOLUZIONE:\s*', ''));
-    ro_risultati('tab', intest, righe);
-    for i = 1:numel(piede), ro_risultati('riga', '%s', piede{i}); end
 end
 end
 
